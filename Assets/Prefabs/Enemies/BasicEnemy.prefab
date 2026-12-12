@@ -46,4 +46,4 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   target: {fileID: 0}
   speed: 2
-  stoppingDistance: 1
+  stoppingDistance: 0.1
