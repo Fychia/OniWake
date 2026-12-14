@@ -172,13 +172,13 @@ namespace OniWake
         // Sweep in impact order, skipping every oni previously hit by this projectile.
         private EnemyHealth FirstHit(Vector2 origin, Shot shot, float distance)
         {
-            float radius = waves.Boss == null ? 0.5f : OniBoss.HitRadius;
             EnemyHealth nearest = null;
             var enemies = waves.Targets;
             for (int i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
                 if (!enemy.isActiveAndEnabled || enemy.CurrentHealth <= 0 || shot.Hits.Contains(enemy)) continue;
+                float radius = enemy.HitRadius;
                 Vector2 toEnemy = (Vector2)enemy.transform.position - origin;
                 float along = Vector2.Dot(toEnemy, shot.Direction);
                 float chordSquared = radius * radius - (toEnemy.sqrMagnitude - along * along);

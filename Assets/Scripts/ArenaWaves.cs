@@ -19,7 +19,12 @@ namespace OniWake
 
         [Header("Chefe | Oni do Trovão")]
         [SerializeField] private EnemyHealth bossTemplate = null;
-        [SerializeField, Min(1)] private int bossHealth = 400;
+        [SerializeField] private Sprite headSprite = null;
+        [SerializeField] private Sprite segmentSprite = null;
+        [SerializeField, Min(1)] private int headHealth = 100;
+        [SerializeField, Min(1)] private int bodySegments = 5;
+        [SerializeField, Min(1)] private int firstSegmentHealth = 40;
+        [SerializeField, Min(1)] private int segmentHealthIncrement = 10;
         [SerializeField, Min(1)] private int bossDamage = 15;
         [SerializeField, Min(1.5f)] private float bossAttackInterval = 4f;
 
@@ -50,12 +55,11 @@ namespace OniWake
         public int Health { get; private set; }
         public int MaxHealth => enemy.MaxHealth * enemies.Length;
         public OniBoss Boss { get; private set; }
-        private EnemyHealth[] bossTargets;
-        public bool Won => Boss != null && Boss.Health.CurrentHealth == 0;
+        public bool Won => Boss != null && Boss.CurrentHealth == 0;
         public bool Fighting => !Won && player.CurrentHealth > 0;
         public Rect PlayArea { get; private set; }
         public System.Collections.Generic.IReadOnlyList<EnemyHealth> Enemies => enemies;
-        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Targets => bossTargets ?? enemies;
+        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Targets => Boss?.Parts ?? enemies;
 
         private void Start()
         {
@@ -201,10 +205,9 @@ namespace OniWake
                 if (Choosing || Won) return;
                 if (Boss == null)
                 {
-                    var body = Instantiate(bossTemplate);
-                    Boss = new OniBoss(body, bossHealth);
+                    Boss = new OniBoss(bossTemplate, headSprite, segmentSprite, headHealth,
+                        bodySegments, firstSegmentHealth, segmentHealthIncrement);
                     Boss.Fit(route3, Field, defense.transform.position);
-                    bossTargets = new[] { body };
                 }
                 Boss.Tick(player, bossDamage, bossAttackInterval);
                 return;

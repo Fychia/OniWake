@@ -30,6 +30,8 @@ namespace OniWake
         private HealthBar playerBar;
         private HealthBar enemyBar;
         private HealthBar bossBar;
+        private Text[] partLabels;
+        private int[] shownHealth;
         private Rect lastSafeArea;
         private Vector2 screenSize;
 
@@ -106,7 +108,8 @@ namespace OniWake
             {
                 var boss = waves.Boss;
                 bossBar ??= new HealthBar(this, "Chefe", new Color32(203, 133, 255, 255), true);
-                bossBar.Show(boss.Health.CurrentHealth, boss.Health.MaxHealth, boss.Charging);
+                bossBar.Show(boss.CurrentHealth, boss.MaxHealth, boss.Charging);
+                ShowParts(boss.Parts);
             }
 
             if (waves.Choosing)
@@ -116,6 +119,49 @@ namespace OniWake
             }
             if (player.CurrentHealth <= 0 || waves.Won)
                 Finish(player.CurrentHealth > 0);
+        }
+
+        private void ShowParts(EnemyHealth[] parts)
+        {
+            if (partLabels == null)
+            {
+                partLabels = new Text[parts.Length];
+                shownHealth = new int[parts.Length];
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    var label = Label(safeArea, "", 25, i == 0 ? Gold : Color.white, 0, 0);
+                    label.name = $"HP {parts[i].name}";
+                    var outline = label.gameObject.AddComponent<Outline>();
+                    outline.effectColor = new Color32(24, 8, 33, 255);
+                    outline.effectDistance = new Vector2(2, -2);
+                    partLabels[i] = label;
+                }
+            }
+
+            // The playable field excludes the header. Keep text upright as the body turns.
+            Rect field = waves.Field;
+            float height = waves.PlayArea.height / lastSafeArea.height;
+            for (int i = 0; i < parts.Length; i++)
+            {
+                var label = partLabels[i];
+                int hp = parts[i].CurrentHealth;
+                if (hp <= 0)
+                {
+                    if (label.gameObject.activeSelf) label.gameObject.SetActive(false);
+                    continue;
+                }
+                if (shownHealth[i] != hp)
+                {
+                    label.text = hp.ToString();
+                    shownHealth[i] = hp;
+                }
+                Vector2 anchor = Rect.PointToNormalized(field, parts[i].transform.position);
+                anchor.y *= height;
+                var rect = label.rectTransform;
+                rect.anchorMin = rect.anchorMax = anchor;
+                rect.sizeDelta = new Vector2(110, 36);
+                rect.anchoredPosition = i == 0 ? Vector2.down * 25f : Vector2.zero;
+            }
         }
 
         private void ShowExperience(PlayerExperience experience)
@@ -132,6 +178,7 @@ namespace OniWake
 
         private void Finish(bool won)
         {
+            waves.Boss?.Finish();
             player.GetComponent<PlayerAttack>().enabled = false;
             player.GetComponent<KunaiLauncher>().enabled = false;
             foreach (var enemy in waves.Enemies)

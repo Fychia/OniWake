@@ -547,7 +547,12 @@ MonoBehaviour:
   totalOnis: 60
   spawnInterval: 1
   bossTemplate: {fileID: 800005, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-  bossHealth: 400
+  headSprite: {fileID: 21300000, guid: c16eae4d8bd347fbbf7dd735a65de48c, type: 3}
+  segmentSprite: {fileID: 21300000, guid: c0d65693c72a4ee9b1d6715cad607347, type: 3}
+  headHealth: 100
+  bodySegments: 5
+  firstSegmentHealth: 40
+  segmentHealthIncrement: 10
   bossDamage: 15
   bossAttackInterval: 4
   route1:
