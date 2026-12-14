@@ -12,8 +12,8 @@ namespace OniWake
     {
         [SerializeField] private PlayerHealth player = null;
         [SerializeField] private ArenaWaves waves = null;
-        private Text waveLabel;
-        private int displayedWave;
+        private Text progressLabel;
+        private int displayedKills = -1;
         private Text xpLabel;
         private RectTransform xpFill;
         private int displayedLevel;
@@ -48,16 +48,18 @@ namespace OniWake
             FitScreen();
             playerBar = new HealthBar(this, "Jogador", Gold, false);
             enemyBar = new HealthBar(this, "Onis", Coral, true);
-            var wavePanel = Box(safeArea, "Wave", .5f, 1, .5f, 1);
-            wavePanel.sizeDelta = new Vector2(148, 60);
-            wavePanel.anchoredPosition = new Vector2(0, -46);
-            wavePanel.gameObject.AddComponent<Image>().color = Ink;
-            waveLabel = Label(wavePanel, "", 20, Gold, .55f, 1);
-            xpLabel = Label(wavePanel, "", 17, Color.white, .17f, .59f);
+            var progress = Box(safeArea, "Progress", .5f, 1, .5f, 1);
+            progress.sizeDelta = new Vector2(164, 60);
+            progress.anchoredPosition = new Vector2(0, -46);
+            progress.gameObject.AddComponent<Image>().color = Ink;
+            progressLabel = Label(progress, "", 20, Gold, .55f, 1);
+            progressLabel.resizeTextForBestFit = true;
+            progressLabel.resizeTextMaxSize = 20;
+            xpLabel = Label(progress, "", 17, Color.white, .17f, .59f);
             xpLabel.resizeTextForBestFit = true;
             xpLabel.resizeTextMinSize = 11;
             xpLabel.resizeTextMaxSize = 17;
-            var track = Box(wavePanel, "XP", .05f, .06f, .95f, .16f);
+            var track = Box(progress, "XP", .05f, .06f, .95f, .16f);
             track.gameObject.AddComponent<Image>().color = new Color32(64, 67, 85, 255);
             xpFill = Box(track, "Fill", 0, 0, 1, 1);
             xpFill.gameObject.AddComponent<Image>().color = new Color32(96, 224, 213, 255);
@@ -89,10 +91,10 @@ namespace OniWake
 
             playerBar.Show(player.CurrentHealth, player.MaxHealth);
             ShowExperience(waves.Experience);
-            if (displayedWave != waves.Current)
+            if (displayedKills != waves.Defeated)
             {
-                displayedWave = waves.Current;
-                waveLabel.text = $"Onda {displayedWave} de {ArenaWaves.Total}";
+                displayedKills = waves.Defeated;
+                progressLabel.text = $"Abates {displayedKills}/{waves.Total}";
             }
             if (waves.Health > 0)
                 enemyBar.Show(waves.Health, waves.MaxHealth);
@@ -197,6 +199,8 @@ namespace OniWake
                 panel.anchoredPosition = new Vector2(right ? -16 : 16, -16);
                 panel.gameObject.AddComponent<Image>().color = Ink;
                 label = hud.Label(panel, "", 21, Color.white, .24f, 1);
+                label.resizeTextForBestFit = true;
+                label.resizeTextMaxSize = 21;
                 var track = Box(panel, "Track", .05f, .14f, .95f, .26f);
                 track.gameObject.AddComponent<Image>().color = new Color32(64, 67, 85, 255);
                 fill = Box(track, "Fill", 0, 0, 1, 1);

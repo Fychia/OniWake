@@ -69,8 +69,8 @@ namespace OniWake
                 default:
                     name = "Kunai Relâmpago";
                     accent = new Color32(94, 225, 238, 255);
-                    string targets = next == 1 ? "1 oni próximo" : $"até {next} onis próximos";
-                    effect = $"Raio causa {KunaiLauncher.LightningDamage} de dano em {targets}.";
+                    string jumps = next == 1 ? "1 salto" : $"até {next} saltos";
+                    effect = $"Raio com {jumps} e {KunaiLauncher.LightningDamage} de dano por alvo.";
                     break;
             }
             var image = slot.gameObject.AddComponent<Image>();

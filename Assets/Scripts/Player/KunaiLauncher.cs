@@ -136,6 +136,7 @@ namespace OniWake
                 discharge.Targets.Add(nearest);
                 discharge.Remaining--;
                 DrawBolt(origin, nearest.transform.position);
+                origin = nearest.transform.position;
                 nearest.TakeDamage(LightningDamage);
             }
         }
