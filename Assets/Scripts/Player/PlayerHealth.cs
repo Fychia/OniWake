@@ -9,6 +9,7 @@ namespace OniWake
         [SerializeField] private int currentHealth;
 
         public int CurrentHealth => currentHealth;
+        public int MaxHealth => maxHealth;
         private float vulnerableAt;
         private float hitTime;
         private SpriteRenderer visual;

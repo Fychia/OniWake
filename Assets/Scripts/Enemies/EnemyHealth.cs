@@ -7,6 +7,7 @@ namespace OniWake
         [SerializeField, Min(1)] private int maxHealth = 30;
         [SerializeField, Min(0)] private int currentHealth = 30;
         public int CurrentHealth => currentHealth;
+        public int MaxHealth => maxHealth;
 
         private SpriteRenderer visual;
         private Color originalColor;

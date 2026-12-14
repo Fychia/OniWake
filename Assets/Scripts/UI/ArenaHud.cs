@@ -1,0 +1,162 @@
+﻿using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace OniWake
+{
+    // Read health after attacks and contact damage have both resolved.
+    [DefaultExecutionOrder(100)]
+    public sealed class ArenaHud : MonoBehaviour
+    {
+        [SerializeField] private PlayerHealth player = null;
+        [SerializeField] private EnemyHealth enemy = null;
+
+        private static readonly Color Gold = new Color32(255, 193, 87, 255);
+        private static readonly Color Coral = new Color32(255, 108, 105, 255);
+        private static readonly Color Ink = new Color32(21, 23, 39, 245);
+        private RectTransform safeArea;
+        private Font font;
+        private HealthBar playerBar;
+        private HealthBar enemyBar;
+        private Rect lastSafeArea;
+        private Vector2 screenSize;
+
+        private void Start()
+        {
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var canvas = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler),
+                typeof(GraphicRaycaster));
+            canvas.transform.SetParent(transform, false);
+            canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            scaler.referenceResolution = new Vector2(640, 640);
+
+            new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule))
+                .transform.SetParent(transform, false);
+            safeArea = Box(canvas.transform, "Safe Area", 0, 0, 1, 1);
+            FitScreen();
+            playerBar = new HealthBar(this, "Jogador", Gold, false);
+            enemyBar = new HealthBar(this, "Inimigo", Coral, true);
+        }
+
+        private void FitScreen()
+        {
+            Rect area = Screen.safeArea;
+            Vector2 size = new Vector2(Screen.width, Screen.height);
+            if (area == lastSafeArea && size == screenSize)
+                return;
+
+            screenSize = size;
+            lastSafeArea = area;
+            safeArea.anchorMin = area.min / size;
+            safeArea.anchorMax = area.max / size;
+        }
+
+        private void LateUpdate()
+        {
+            FitScreen();
+            playerBar.Show(player.CurrentHealth, player.MaxHealth);
+            enemyBar.Show(enemy.CurrentHealth, enemy.MaxHealth);
+            if (player.CurrentHealth <= 0 || enemy.CurrentHealth <= 0)
+                Finish(player.CurrentHealth > 0);
+        }
+
+        private void Finish(bool won)
+        {
+            player.GetComponent<PlayerMovement>().enabled = false;
+            player.GetComponent<PlayerAttack>().enabled = false;
+            enemy.GetComponent<EnemyChase>().enabled = false;
+            enemy.GetComponent<EnemyContactDamage>().enabled = false;
+
+            if (won) enemyBar.Hide();
+            var overlay = Box(safeArea, "Result", 0, 0, 1, 1);
+            overlay.SetAsFirstSibling();
+            overlay.gameObject.AddComponent<Image>().color = new Color32(9, 11, 23, 190);
+            var panel = Box(overlay, "Panel", .5f, .5f, .5f, .5f);
+            panel.sizeDelta = new Vector2(436, 216);
+            panel.gameObject.AddComponent<Image>().color = Ink;
+            Label(panel, won ? "Vitória!" : "Derrota", 42, won ? Gold : Coral, .51f, .96f);
+
+            var button = Box(panel, "Replay", .13f, .13f, .87f, .44f);
+            var image = button.gameObject.AddComponent<Image>();
+            image.color = Gold;
+            var replay = button.gameObject.AddComponent<Button>();
+            replay.targetGraphic = image;
+            replay.transition = Selectable.Transition.None;
+            Label(button, "Jogar novamente", 25, Ink, 0, 1);
+            replay.onClick.AddListener(() =>
+            {
+                replay.interactable = false;
+                SceneManager.LoadScene(gameObject.scene.buildIndex);
+            });
+            enabled = false;
+        }
+
+        private static RectTransform Box(Transform parent, string name,
+            float left, float bottom, float right, float top)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = new Vector2(left, bottom);
+            rect.anchorMax = new Vector2(right, top);
+            rect.sizeDelta = Vector2.zero;
+            rect.anchoredPosition = Vector2.zero;
+            return rect;
+        }
+
+        private Text Label(Transform parent, string value, int size, Color color, float bottom, float top)
+        {
+            var label = Box(parent, "Label", 0, bottom, 1, top).gameObject.AddComponent<Text>();
+            label.font = font;
+            label.fontSize = size;
+            label.fontStyle = FontStyle.Bold;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = color;
+            label.text = value;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        private sealed class HealthBar
+        {
+            private readonly RectTransform panel;
+            private readonly RectTransform fill;
+            private readonly Text label;
+            private readonly string title;
+            private int previous = -1;
+            private int maximum;
+
+            public HealthBar(ArenaHud hud, string name, Color color, bool right)
+            {
+                title = name;
+                float edge = right ? 1 : 0;
+                panel = Box(hud.safeArea, name, edge, 1, edge, 1);
+                panel.pivot = new Vector2(edge, 1);
+                panel.sizeDelta = new Vector2(260, 60);
+                panel.anchoredPosition = new Vector2(right ? -16 : 16, -16);
+                panel.gameObject.AddComponent<Image>().color = Ink;
+                label = hud.Label(panel, "", 21, Color.white, .24f, 1);
+                var track = Box(panel, "Track", .05f, .14f, .95f, .26f);
+                track.gameObject.AddComponent<Image>().color = new Color32(64, 67, 85, 255);
+                fill = Box(track, "Fill", 0, 0, 1, 1);
+                fill.gameObject.AddComponent<Image>().color = color;
+            }
+
+            public void Show(int current, int max)
+            {
+                if (current == previous && max == maximum)
+                    return;
+                previous = current;
+                maximum = max;
+                label.text = $"{title}   {current} / {max}";
+                fill.anchorMax = new Vector2((float)current / max, 1);
+            }
+
+            public void Hide() => panel.gameObject.SetActive(false);
+        }
+    }
+}
