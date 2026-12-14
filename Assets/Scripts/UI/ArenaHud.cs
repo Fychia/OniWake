@@ -8,7 +8,7 @@ namespace OniWake
 {
     // Read health after attacks and contact damage have both resolved.
     [DefaultExecutionOrder(100)]
-    public sealed class ArenaHud : MonoBehaviour
+    public sealed partial class ArenaHud : MonoBehaviour
     {
         [SerializeField] private PlayerHealth player = null;
         [SerializeField] private ArenaWaves waves = null;
@@ -99,6 +99,11 @@ namespace OniWake
             else
                 enemyBar.Hide();
 
+            if (waves.Choosing)
+            {
+                ShowChoices();
+                return;
+            }
             if (player.CurrentHealth <= 0 || waves.Won)
                 Finish(player.CurrentHealth > 0);
         }

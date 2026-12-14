@@ -19,6 +19,13 @@ namespace OniWake
 
         private void LateUpdate()
         {
+            if (waves.Choosing)
+            {
+                trackingFinger = false;
+                aimingByTouch = true;
+                if (Mouse.current != null) lastMousePosition = Mouse.current.position.ReadValue();
+                return;
+            }
             ReadAim();
             if (!waves.Fighting)
             {

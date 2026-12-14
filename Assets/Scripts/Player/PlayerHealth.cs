@@ -29,7 +29,7 @@ namespace OniWake
 
         public void TakeDamage(int damage)
         {
-            if (damage <= 0 || currentHealth <= 0 || Time.time < vulnerableAt)
+            if (Time.timeScale == 0f || damage <= 0 || currentHealth <= 0 || Time.time < vulnerableAt)
                 return;
 
             currentHealth = Mathf.Max(0, currentHealth - damage);

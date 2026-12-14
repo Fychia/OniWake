@@ -33,6 +33,9 @@ namespace OniWake
 
         public int Current { get; private set; } = 1;
         public PlayerExperience Experience { get; private set; }
+        public KunaiUpgrades Upgrades { get; } = new KunaiUpgrades();
+        public bool Choosing => Upgrades.Pending > 0;
+        private float previousScale;
         public int Health { get; private set; }
         public int MaxHealth => enemy.MaxHealth * enemies.Length;
         public bool Won => Current == Total && Health == 0;
@@ -43,6 +46,7 @@ namespace OniWake
         private void Start()
         {
             Experience = player.GetComponent<PlayerExperience>();
+            Experience.LevelUp += OnLevelUp;
             for (int i = 0; i < Count; i++)
             {
                 enemies[i] = i == 0 ? enemy : Instantiate(enemy);
@@ -60,6 +64,27 @@ namespace OniWake
             guide.numCapVertices = 3;
             FitArena();
             StartWave();
+        }
+
+        private void OnLevelUp(int level)
+        {
+            bool paused = Choosing;
+            Upgrades.QueueLevel(level);
+            if (paused || !Choosing) return;
+            previousScale = Time.timeScale;
+            Time.timeScale = 0f;
+        }
+
+        public void Choose(KunaiBranch branch)
+        {
+            if (Upgrades.Choose(branch) && !Choosing)
+                Time.timeScale = previousScale;
+        }
+
+        private void OnDestroy()
+        {
+            if (Experience) Experience.LevelUp -= OnLevelUp;
+            if (Choosing) Time.timeScale = previousScale;
         }
 
         private void OnValidate() => dirty = true;
@@ -154,7 +179,7 @@ namespace OniWake
             {
                 if (enemies[i].CurrentHealth <= 0) continue;
                 Health += enemies[i].CurrentHealth;
-                if (limit < 0f) continue;
+                if (Choosing || limit < 0f) continue;
 
                 if (!enemies[i].gameObject.activeSelf)
                 {
@@ -165,7 +190,7 @@ namespace OniWake
                 limit = chasers[i].Distance - Gap;
             }
 
-            if (Health > 0 || Won || player.CurrentHealth <= 0) return;
+            if (Choosing || Health > 0 || Won || player.CurrentHealth <= 0) return;
             nextWaveAt ??= Time.time + Delay;
             if (Time.time < nextWaveAt.Value) return;
 

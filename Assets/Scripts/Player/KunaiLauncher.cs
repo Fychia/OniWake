@@ -9,14 +9,29 @@ namespace OniWake
         [SerializeField] private ArenaWaves waves = null;
         [SerializeField, Min(1)] private int damage = 10;
         [SerializeField, Min(1f)] private float speed = 15f;
+        public int BaseDamage => damage;
+        public const int LightningDamage = 5;
+        private const float LightningRange = 2.8f;
+
+        // All projectiles launched together share one discharge.
+        private sealed class Discharge
+        {
+            public int Remaining;
+            public readonly HashSet<EnemyHealth> Targets = new HashSet<EnemyHealth>();
+        }
 
         private sealed class Shot
         {
             public SpriteRenderer Visual;
             public Vector2 Direction;
+            public int Damage;
+            public int HitsLeft;
+            public Discharge Lightning;
+            public readonly HashSet<EnemyHealth> Hits = new HashSet<EnemyHealth>();
         }
 
         private readonly List<Shot> pool = new List<Shot>();
+        private readonly List<LineRenderer> bolts = new List<LineRenderer>();
         private PlayerAttack attack;
         private Sprite sprite;
 
@@ -31,11 +46,23 @@ namespace OniWake
         private void OnDisable()
         {
             attack.Attacked -= Launch;
+            foreach (var bolt in bolts)
+                if (bolt) bolt.enabled = false;
             foreach (var shot in pool)
                 if (shot.Visual) shot.Visual.enabled = false;
         }
 
         private void Launch(Vector2 direction)
+        {
+            var upgrades = waves.Upgrades;
+            var discharge = upgrades.Lightning > 0 ? new Discharge { Remaining = upgrades.Lightning } : null;
+            Fire(direction, discharge);
+            if (upgrades.Triple == 0) return;
+            Fire(Quaternion.Euler(0, 0, -12f) * direction, discharge);
+            Fire(Quaternion.Euler(0, 0, 12f) * direction, discharge);
+        }
+
+        private void Fire(Vector2 direction, Discharge discharge)
         {
             Shot shot = pool.Find(item => !item.Visual.enabled);
             if (shot == null)
@@ -48,6 +75,10 @@ namespace OniWake
             }
 
             shot.Direction = direction;
+            shot.Damage = KunaiUpgrades.ProjectileDamage(damage, waves.Upgrades.Triple);
+            shot.HitsLeft = 1 + waves.Upgrades.Pierce;
+            shot.Lightning = discharge;
+            shot.Hits.Clear();
             shot.Visual.transform.SetPositionAndRotation(transform.position,
                 Quaternion.FromToRotation(Vector3.up, direction));
             shot.Visual.enabled = true;
@@ -55,6 +86,7 @@ namespace OniWake
 
         private void LateUpdate()
         {
+            if (waves.Choosing) return;
             foreach (var shot in pool)
             {
                 if (!shot.Visual.enabled) continue;
@@ -66,13 +98,17 @@ namespace OniWake
 
                 Vector2 origin = shot.Visual.transform.position;
                 float distance = speed * Time.deltaTime;
-                var hit = FirstHit(origin, shot.Direction, distance);
-                if (hit != null)
+                while (shot.HitsLeft > 0)
                 {
-                    shot.Visual.enabled = false;
-                    hit.TakeDamage(damage);
-                    continue;
+                    var hit = FirstHit(origin, shot, distance);
+                    if (!hit) break;
+                    shot.Hits.Add(hit);
+                    if (--shot.HitsLeft == 0) shot.Visual.enabled = false;
+                    hit.TakeDamage(shot.Damage);
+                    if (shot.Lightning != null) Strike(hit, shot.Lightning);
+                    if (waves.Choosing) return;
                 }
+                if (!shot.Visual.enabled) continue;
 
                 Vector2 next = origin + shot.Direction * distance;
                 shot.Visual.transform.position = next;
@@ -80,9 +116,60 @@ namespace OniWake
             }
         }
 
-        // Sweep each frame's segment against the oni silhouettes. Only the nearest
-        // intersection counts, even if the segment crosses two onis in one frame.
-        private EnemyHealth FirstHit(Vector2 origin, Vector2 direction, float distance)
+        private void Strike(EnemyHealth source, Discharge discharge)
+        {
+            discharge.Targets.Add(source);
+            Vector3 origin = source.transform.position;
+            while (discharge.Remaining > 0)
+            {
+                EnemyHealth nearest = null;
+                float best = LightningRange * LightningRange;
+                foreach (var enemy in waves.Enemies)
+                {
+                    if (!enemy.isActiveAndEnabled || discharge.Targets.Contains(enemy)) continue;
+                    float sqr = (enemy.transform.position - origin).sqrMagnitude;
+                    if (sqr > best) continue;
+                    best = sqr;
+                    nearest = enemy;
+                }
+                if (!nearest) break;
+                discharge.Targets.Add(nearest);
+                discharge.Remaining--;
+                DrawBolt(origin, nearest.transform.position);
+                nearest.TakeDamage(LightningDamage);
+            }
+        }
+
+        private void DrawBolt(Vector3 from, Vector3 to)
+        {
+            var bolt = bolts.Find(item => !item.enabled);
+            if (!bolt)
+            {
+                bolt = new GameObject("Relâmpago").AddComponent<LineRenderer>();
+                bolt.transform.SetParent(transform, false);
+                bolt.sharedMaterial = GetComponent<SpriteRenderer>().sharedMaterial;
+                bolt.sortingOrder = 4;
+                bolt.widthMultiplier = .055f;
+                bolt.startColor = Color.white;
+                bolt.endColor = Color.cyan;
+                bolt.positionCount = 5;
+                bolts.Add(bolt);
+            }
+            Vector3 offset = Vector3.Cross(to - from, Vector3.forward).normalized * .13f;
+            for (int i = 0; i < 5; i++)
+                bolt.SetPosition(i, Vector3.Lerp(from, to, i * .25f) + (i == 1 ? offset : i == 3 ? -offset : Vector3.zero));
+            bolt.enabled = true;
+            StartCoroutine(HideBolt(bolt));
+        }
+
+        private System.Collections.IEnumerator HideBolt(LineRenderer bolt)
+        {
+            yield return new WaitForSeconds(.12f);
+            bolt.enabled = false;
+        }
+
+        // Sweep in impact order, skipping every oni previously hit by this projectile.
+        private EnemyHealth FirstHit(Vector2 origin, Shot shot, float distance)
         {
             const float radius = 0.5f;
             EnemyHealth nearest = null;
@@ -90,9 +177,9 @@ namespace OniWake
             for (int i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
-                if (!enemy.isActiveAndEnabled || enemy.CurrentHealth <= 0) continue;
+                if (!enemy.isActiveAndEnabled || enemy.CurrentHealth <= 0 || shot.Hits.Contains(enemy)) continue;
                 Vector2 toEnemy = (Vector2)enemy.transform.position - origin;
-                float along = Vector2.Dot(toEnemy, direction);
+                float along = Vector2.Dot(toEnemy, shot.Direction);
                 float chordSquared = radius * radius - (toEnemy.sqrMagnitude - along * along);
                 if (chordSquared < 0f) continue;
                 float halfChord = Mathf.Sqrt(chordSquared);
