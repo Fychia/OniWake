@@ -21,7 +21,7 @@ namespace OniWake
 
         private void Start()
         {
-            visual = GetComponent<SpriteRenderer>();
+            visual = GetComponent<CharacterFrames>().Visual;
             originalColor = visual.color;
             if (currentHealth == 0)
                 gameObject.SetActive(false);

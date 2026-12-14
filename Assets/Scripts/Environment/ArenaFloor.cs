@@ -8,6 +8,7 @@ namespace OniWake
         [SerializeField] private Camera arenaCamera = null;
         private const int Height = 480;
         private int width;
+        private Rect frame;
         private SpriteRenderer floor;
         private Texture2D texture;
         private Color32[] pixels;
@@ -21,21 +22,30 @@ namespace OniWake
         {
             floor = gameObject.AddComponent<SpriteRenderer>();
             floor.sortingOrder = -100;
-            FitCamera();
+            FitCamera(SafeFrame());
         }
 
         private void LateUpdate()
         {
-            if (width != PixelWidth())
-                FitCamera();
+            Rect next = SafeFrame();
+            if (next != frame) FitCamera(next);
         }
 
-        private int PixelWidth() => Mathf.Max(96, Mathf.RoundToInt(Height * arenaCamera.aspect));
-
-        private void FitCamera()
+        // Keep the orthographic projection and all combat coordinates unchanged.
+        private Rect SafeFrame()
         {
+            Rect safe = Screen.safeArea;
+            if (safe.width <= 0 || safe.height <= 0) safe = arenaCamera.pixelRect;
+            Vector2 min = arenaCamera.ScreenToWorldPoint(safe.min);
+            Vector2 max = arenaCamera.ScreenToWorldPoint(safe.max);
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        private void FitCamera(Rect bounds)
+        {
+            frame = bounds;
             Release();
-            width = PixelWidth();
+            width = Mathf.Max(96, Mathf.RoundToInt(Height * bounds.width / bounds.height));
             pixels = new Color32[width * Height];
             DrawStones();
             DrawSeal();
@@ -49,10 +59,11 @@ namespace OniWake
             texture.SetPixels32(pixels);
             texture.Apply(false, true);
             pixels = null;
-            float units = arenaCamera.orthographicSize * 2f;
+            float units = bounds.height;
             floor.sprite = Sprite.Create(texture, new Rect(0, 0, width, Height),
                 Vector2.one * 0.5f, Height / units, 0, SpriteMeshType.FullRect);
-            transform.localScale = new Vector3(Height * arenaCamera.aspect / width, 1, 1);
+            transform.position = new Vector3(bounds.center.x, bounds.center.y, transform.position.z);
+            transform.localScale = new Vector3(Height * bounds.width / (width * units), 1, 1);
         }
 
         private void DrawStones()

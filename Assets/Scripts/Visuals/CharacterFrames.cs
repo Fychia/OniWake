@@ -4,7 +4,6 @@ namespace OniWake
 {
     // Sample final positions after movement, chase, wave resets and match results.
     [DefaultExecutionOrder(150)]
-    [RequireComponent(typeof(SpriteRenderer))]
     public sealed class CharacterFrames : MonoBehaviour
     {
         [SerializeField] private Sprite step = null;
@@ -12,7 +11,11 @@ namespace OniWake
         [SerializeField] private Sprite blink = null;
         [SerializeField] private Sprite hurt = null;
 
-        private SpriteRenderer visual;
+        [SerializeField, Min(0.05f)] private float portraitScale = 1f;
+        [SerializeField] private SpriteRenderer visual = null;
+        // Older scenes kept their renderer on the gameplay root.
+        public SpriteRenderer Visual => visual ? visual : GetComponent<SpriteRenderer>();
+        private float appliedScale;
         private Sprite rest;
         private Behaviour motion;
         private EnemyHealth enemy;
@@ -24,7 +27,7 @@ namespace OniWake
 
         private void Awake()
         {
-            visual = GetComponent<SpriteRenderer>();
+            visual = Visual;
             rest = visual.sprite;
             enemy = GetComponent<EnemyHealth>();
             motion = enemy ? (Behaviour)GetComponent<EnemyChase>() : GetComponent<PlayerAttack>();
@@ -32,6 +35,7 @@ namespace OniWake
 
         private void OnEnable()
         {
+            ApplyScale();
             previous = transform.position;
             if (enemy) lastHealth = enemy.CurrentHealth;
             stride = hurtUntil = 0f;
@@ -39,8 +43,16 @@ namespace OniWake
             Pose(rest);
         }
 
+        private void ApplyScale()
+        {
+            appliedScale = portraitScale;
+            if (visual.transform != transform)
+                visual.transform.localScale = Vector3.one * portraitScale;
+        }
+
         private void LateUpdate()
         {
+            if (appliedScale != portraitScale) ApplyScale();
             Vector2 position = transform.position;
             float distance = enemy ? Vector2.Distance(previous, position) : 0f;
             previous = position;

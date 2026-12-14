@@ -50,7 +50,7 @@ namespace OniWake
             enemyBar = new HealthBar(this, "Onis", Coral, true);
             var progress = Box(safeArea, "Progress", .5f, 1, .5f, 1);
             progress.sizeDelta = new Vector2(164, 60);
-            progress.anchoredPosition = new Vector2(0, -46);
+            progress.anchoredPosition = new Vector2(0, -52);
             progress.gameObject.AddComponent<Image>().color = Ink;
             progressLabel = Label(progress, "", 20, Gold, .55f, 1);
             progressLabel.resizeTextForBestFit = true;
@@ -196,7 +196,7 @@ namespace OniWake
                 panel = Box(hud.safeArea, name, edge, 1, edge, 1);
                 panel.pivot = new Vector2(edge, 1);
                 panel.sizeDelta = new Vector2(214, 60);
-                panel.anchoredPosition = new Vector2(right ? -16 : 16, -16);
+                panel.anchoredPosition = new Vector2(right ? -16 : 16, -22);
                 panel.gameObject.AddComponent<Image>().color = Ink;
                 label = hud.Label(panel, "", 21, Color.white, .24f, 1);
                 label.resizeTextForBestFit = true;

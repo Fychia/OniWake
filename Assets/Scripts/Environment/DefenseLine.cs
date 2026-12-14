@@ -17,7 +17,7 @@ namespace OniWake
         public void Fit(Rect field, float y, float spacing)
         {
             transform.position = new Vector3(field.center.x, y, 0f);
-            int width = Mathf.Max(1, Mathf.RoundToInt((field.width - 0.24f) * 48f));
+            int width = Mathf.Max(1, Mathf.RoundToInt((field.width - 0.5f) * 48f));
             int offset = Mathf.RoundToInt(spacing * 48f);
             const int height = 13;
             var pixels = new Color32[width * height];

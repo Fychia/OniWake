@@ -69,7 +69,7 @@ namespace OniWake
                 var guide = new GameObject($"Route Guide {i + 1}").AddComponent<LineRenderer>();
                 guides[i] = guide;
                 guide.transform.SetParent(transform, false);
-                guide.sharedMaterial = enemy.GetComponent<SpriteRenderer>().sharedMaterial;
+                guide.sharedMaterial = enemy.GetComponent<CharacterFrames>().Visual.sharedMaterial;
                 guide.sortingOrder = -20;
                 guide.startColor = guide.endColor = new Color32(255, 224, 42, 215);
                 guide.widthMultiplier = 0.055f;

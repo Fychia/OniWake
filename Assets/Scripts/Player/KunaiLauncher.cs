@@ -148,7 +148,7 @@ namespace OniWake
             {
                 bolt = new GameObject("Relâmpago").AddComponent<LineRenderer>();
                 bolt.transform.SetParent(transform, false);
-                bolt.sharedMaterial = GetComponent<SpriteRenderer>().sharedMaterial;
+                bolt.sharedMaterial = GetComponent<CharacterFrames>().Visual.sharedMaterial;
                 bolt.sortingOrder = 4;
                 bolt.widthMultiplier = .055f;
                 bolt.startColor = Color.white;

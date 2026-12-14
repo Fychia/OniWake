@@ -6,16 +6,13 @@ namespace OniWake
     public sealed partial class ArenaHud
     {
         private RectTransform choices;
-        private bool wide;
         private int shownLevel;
 
         private void ShowChoices()
         {
-            bool landscape = lastSafeArea.width >= lastSafeArea.height * 1.35f;
             int level = waves.Experience.Level - waves.Upgrades.Pending + 1;
-            if (choices && wide == landscape && level == shownLevel) return;
+            if (choices && level == shownLevel) return;
             CloseChoices();
-            wide = landscape;
             shownLevel = level;
             choices = Box(safeArea, "Kunai Upgrades", 0, 0, 1, 1);
             choices.gameObject.AddComponent<Image>().color = new Color32(6, 11, 25, 220);
@@ -25,8 +22,8 @@ namespace OniWake
             foreach (KunaiBranch branch in System.Enum.GetValues(typeof(KunaiBranch)))
                 if (waves.Upgrades.Level(branch) < KunaiUpgrades.MaxLevel) count++;
 
-            float height = wide ? 348 : 88 + count * 136;
-            panel.sizeDelta = new Vector2(wide ? 840 : 556, height);
+            float height = 88 + count * 136;
+            panel.sizeDelta = new Vector2(556, height);
             var title = Box(panel, "Title", 0, 1, 1, 1);
             title.sizeDelta = new Vector2(0, 76);
             title.anchoredPosition = new Vector2(0, -38);
@@ -39,10 +36,8 @@ namespace OniWake
                 int current = waves.Upgrades.Level(branch);
                 if (current >= KunaiUpgrades.MaxLevel) continue;
                 var slot = Box(panel, branch.ToString(), .5f, 1, .5f, 1);
-                slot.sizeDelta = wide ? new Vector2(264, 252) : new Vector2(556, 122);
-                slot.anchoredPosition = wide
-                    ? new Vector2((index - (count - 1) * .5f) * 280, -215)
-                    : new Vector2(0, -149 - index * 136);
+                slot.sizeDelta = new Vector2(556, 122);
+                slot.anchoredPosition = new Vector2(0, -149 - index * 136);
                 AddChoice(slot, branch, current);
                 index++;
             }
@@ -84,9 +79,9 @@ namespace OniWake
                 waves.Choose(branch);
             });
             Box(slot, "Accent", 0, .96f, 1, 1).gameObject.AddComponent<Image>().color = accent;
-            Label(slot, name, 25, accent, wide ? .64f : .58f, .94f);
-            Label(slot, $"Nv. {current}  →  Nv. {next}", 20, Color.white, wide ? .48f : .34f, wide ? .65f : .61f);
-            var text = Label(slot, effect, 20, Color.white, .04f, wide ? .46f : .36f);
+            Label(slot, name, 25, accent, .58f, .94f);
+            Label(slot, $"Nv. {current}  →  Nv. {next}", 20, Color.white, .34f, .61f);
+            var text = Label(slot, effect, 20, Color.white, .04f, .36f);
             text.rectTransform.sizeDelta = new Vector2(-24, 0);
         }
 

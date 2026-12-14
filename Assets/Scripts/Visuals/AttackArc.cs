@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace OniWake
 {
-    [RequireComponent(typeof(PlayerAttack), typeof(SpriteRenderer))]
+    [RequireComponent(typeof(PlayerAttack), typeof(CharacterFrames))]
     public sealed class AttackArc : MonoBehaviour
     {
         private const float Duration = 0.18f;
@@ -15,7 +15,7 @@ namespace OniWake
         private void Awake()
         {
             attack = GetComponent<PlayerAttack>();
-            var body = GetComponent<SpriteRenderer>();
+            var body = GetComponent<CharacterFrames>().Visual;
             var effect = new GameObject("Attack arc");
             effect.transform.SetParent(transform, false);
             arc = effect.AddComponent<LineRenderer>();
