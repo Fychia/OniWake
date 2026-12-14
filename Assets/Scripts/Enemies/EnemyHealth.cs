@@ -1,0 +1,50 @@
+using UnityEngine;
+
+namespace OniWake
+{
+    public sealed class EnemyHealth : MonoBehaviour
+    {
+        [SerializeField, Min(1)] private int maxHealth = 30;
+        [SerializeField, Min(0)] private int currentHealth = 30;
+        public int CurrentHealth => currentHealth;
+
+        private SpriteRenderer visual;
+        private Color originalColor;
+
+        private void OnValidate()
+        {
+            currentHealth = Mathf.Clamp(currentHealth, 0, maxHealth);
+        }
+
+        private void Start()
+        {
+            // EnemyChase creates the renderer in Awake.
+            visual = GetComponent<SpriteRenderer>();
+            originalColor = visual.color;
+            if (currentHealth == 0)
+                gameObject.SetActive(false);
+        }
+
+        public void TakeDamage(int damage)
+        {
+            if (damage <= 0 || currentHealth == 0)
+                return;
+
+            currentHealth = Mathf.Max(0, currentHealth - damage);
+            if (currentHealth == 0)
+            {
+                gameObject.SetActive(false);
+                return;
+            }
+
+            visual.color = Color.white;
+            CancelInvoke(nameof(RestoreColor));
+            Invoke(nameof(RestoreColor), 0.1f);
+        }
+
+        private void RestoreColor()
+        {
+            visual.color = originalColor;
+        }
+    }
+}

@@ -361,6 +361,7 @@ GameObject:
   - component: {fileID: 700002}
   - component: {fileID: 700003}
   - component: {fileID: 700004}
+  - component: {fileID: 700005}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -441,3 +442,18 @@ MonoBehaviour:
   maxHealth: 100
   invulnerabilitySeconds: 1
   currentHealth: 100
+--- !u!114 &700005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69c4c20ae76b45bd90465a5083d862b4, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  range: 2
+  damage: 10
+  cooldown: 0.5
