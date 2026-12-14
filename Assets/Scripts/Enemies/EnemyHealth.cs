@@ -26,6 +26,15 @@ namespace OniWake
                 gameObject.SetActive(false);
         }
 
+        public void Respawn(Vector3 position)
+        {
+            CancelInvoke(nameof(RestoreColor));
+            RestoreColor();
+            transform.position = position;
+            currentHealth = maxHealth;
+            gameObject.SetActive(true);
+        }
+
         public void TakeDamage(int damage)
         {
             if (damage <= 0 || currentHealth == 0)

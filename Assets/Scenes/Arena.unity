@@ -478,6 +478,7 @@ GameObject:
   m_Component:
   - component: {fileID: 910002}
   - component: {fileID: 910003}
+  - component: {fileID: 910004}
   m_Layer: 5
   m_Name: Arena HUD
   m_TagString: Untagged
@@ -507,5 +508,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b82287e52ae04daea932d6732cc1be42, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  player: {fileID: 700004}
+  enemy: {fileID: 900002}
+  waves: {fileID: 910004}
+--- !u!114 &910004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 910001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01266e581bc24bdb9f1be53e98f5d62f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  arenaCamera: {fileID: 519420031}
   player: {fileID: 700004}
   enemy: {fileID: 900002}

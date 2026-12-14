@@ -12,6 +12,9 @@ namespace OniWake
     {
         [SerializeField] private PlayerHealth player = null;
         [SerializeField] private EnemyHealth enemy = null;
+        [SerializeField] private ArenaWaves waves = null;
+        private Text waveLabel;
+        private int displayedWave;
 
         private static readonly Color Gold = new Color32(255, 193, 87, 255);
         private static readonly Color Coral = new Color32(255, 108, 105, 255);
@@ -41,6 +44,11 @@ namespace OniWake
             FitScreen();
             playerBar = new HealthBar(this, "Jogador", Gold, false);
             enemyBar = new HealthBar(this, "Inimigo", Coral, true);
+            var wavePanel = Box(safeArea, "Wave", .5f, 1, .5f, 1);
+            wavePanel.sizeDelta = new Vector2(148, 60);
+            wavePanel.anchoredPosition = new Vector2(0, -46);
+            wavePanel.gameObject.AddComponent<Image>().color = Ink;
+            waveLabel = Label(wavePanel, "", 21, Gold, 0, 1);
         }
 
         private void FitScreen()
@@ -60,8 +68,17 @@ namespace OniWake
         {
             FitScreen();
             playerBar.Show(player.CurrentHealth, player.MaxHealth);
-            enemyBar.Show(enemy.CurrentHealth, enemy.MaxHealth);
-            if (player.CurrentHealth <= 0 || enemy.CurrentHealth <= 0)
+            if (displayedWave != waves.Current)
+            {
+                displayedWave = waves.Current;
+                waveLabel.text = $"Onda {displayedWave} de {ArenaWaves.Total}";
+            }
+            if (enemy.CurrentHealth > 0)
+                enemyBar.Show(enemy.CurrentHealth, enemy.MaxHealth);
+            else
+                enemyBar.Hide();
+
+            if (player.CurrentHealth <= 0 || waves.Won)
                 Finish(player.CurrentHealth > 0);
         }
 
@@ -72,7 +89,6 @@ namespace OniWake
             enemy.GetComponent<EnemyChase>().enabled = false;
             enemy.GetComponent<EnemyContactDamage>().enabled = false;
 
-            if (won) enemyBar.Hide();
             var overlay = Box(safeArea, "Result", 0, 0, 1, 1);
             overlay.SetAsFirstSibling();
             overlay.gameObject.AddComponent<Image>().color = new Color32(9, 11, 23, 190);
@@ -136,7 +152,7 @@ namespace OniWake
                 float edge = right ? 1 : 0;
                 panel = Box(hud.safeArea, name, edge, 1, edge, 1);
                 panel.pivot = new Vector2(edge, 1);
-                panel.sizeDelta = new Vector2(260, 60);
+                panel.sizeDelta = new Vector2(214, 60);
                 panel.anchoredPosition = new Vector2(right ? -16 : 16, -16);
                 panel.gameObject.AddComponent<Image>().color = Ink;
                 label = hud.Label(panel, "", 21, Color.white, .24f, 1);
@@ -148,6 +164,8 @@ namespace OniWake
 
             public void Show(int current, int max)
             {
+                if (!panel.gameObject.activeSelf)
+                    panel.gameObject.SetActive(true);
                 if (current == previous && max == maximum)
                     return;
                 previous = current;
