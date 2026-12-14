@@ -29,6 +29,7 @@ namespace OniWake
         private Font font;
         private HealthBar playerBar;
         private HealthBar enemyBar;
+        private HealthBar bossBar;
         private Rect lastSafeArea;
         private Vector2 screenSize;
 
@@ -100,6 +101,13 @@ namespace OniWake
                 enemyBar.Show(waves.Health, waves.MaxHealth);
             else
                 enemyBar.Hide();
+
+            if (waves.Boss != null)
+            {
+                var boss = waves.Boss;
+                bossBar ??= new HealthBar(this, "Chefe", new Color32(203, 133, 255, 255), true);
+                bossBar.Show(boss.Health.CurrentHealth, boss.Health.MaxHealth, boss.Charging);
+            }
 
             if (waves.Choosing)
             {
@@ -188,6 +196,7 @@ namespace OniWake
             private readonly string title;
             private int previous = -1;
             private int maximum;
+            private bool warning;
 
             public HealthBar(ArenaHud hud, string name, Color color, bool right)
             {
@@ -207,15 +216,17 @@ namespace OniWake
                 fill.gameObject.AddComponent<Image>().color = color;
             }
 
-            public void Show(int current, int max)
+            public void Show(int current, int max, bool charging = false)
             {
                 if (!panel.gameObject.activeSelf)
                     panel.gameObject.SetActive(true);
-                if (current == previous && max == maximum)
+                if (current == previous && max == maximum && warning == charging)
                     return;
                 previous = current;
                 maximum = max;
-                label.text = $"{title}   {current} / {max}";
+                warning = charging;
+                label.color = warning ? Gold : Color.white;
+                label.text = $"{(warning ? "RAIO!" : title)}   {current} / {max}";
                 fill.anchorMax = new Vector2((float)current / max, 1);
             }
 

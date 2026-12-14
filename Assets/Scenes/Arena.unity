@@ -546,6 +546,10 @@ MonoBehaviour:
   enemy: {fileID: 900002}
   totalOnis: 60
   spawnInterval: 1
+  bossTemplate: {fileID: 800005, guid: 2599201f95544b8a957a996362b9970a, type: 3}
+  bossHealth: 400
+  bossDamage: 15
+  bossAttackInterval: 4
   route1:
   - {x: 0.18, y: 1}
   - {x: 0.18, y: 0.79}

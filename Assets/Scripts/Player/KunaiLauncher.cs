@@ -124,7 +124,7 @@ namespace OniWake
             {
                 EnemyHealth nearest = null;
                 float best = LightningRange * LightningRange;
-                foreach (var enemy in waves.Enemies)
+                foreach (var enemy in waves.Targets)
                 {
                     if (!enemy.isActiveAndEnabled || discharge.Targets.Contains(enemy)) continue;
                     float sqr = (enemy.transform.position - origin).sqrMagnitude;
@@ -172,9 +172,9 @@ namespace OniWake
         // Sweep in impact order, skipping every oni previously hit by this projectile.
         private EnemyHealth FirstHit(Vector2 origin, Shot shot, float distance)
         {
-            const float radius = 0.5f;
+            float radius = waves.Boss == null ? 0.5f : OniBoss.HitRadius;
             EnemyHealth nearest = null;
-            var enemies = waves.Enemies;
+            var enemies = waves.Targets;
             for (int i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];

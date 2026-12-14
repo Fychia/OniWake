@@ -11,6 +11,12 @@ namespace OniWake
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
 
+        public void InitializeBoss(int health)
+        {
+            maxHealth = currentHealth = health;
+            xpReward = 0;
+        }
+
         private SpriteRenderer visual;
         private Color originalColor;
 

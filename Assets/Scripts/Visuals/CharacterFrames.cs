@@ -43,6 +43,12 @@ namespace OniWake
             Pose(rest);
         }
 
+        public void SetPortraitScale(float scale)
+        {
+            portraitScale = scale;
+            ApplyScale();
+        }
+
         private void ApplyScale()
         {
             appliedScale = portraitScale;

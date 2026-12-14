@@ -17,6 +17,12 @@ namespace OniWake
         [SerializeField, Min(1)] private int totalOnis = 60;
         [SerializeField, Min(0.05f)] private float spawnInterval = 1f;
 
+        [Header("Chefe | Oni do Trovão")]
+        [SerializeField] private EnemyHealth bossTemplate = null;
+        [SerializeField, Min(1)] private int bossHealth = 400;
+        [SerializeField, Min(1)] private int bossDamage = 15;
+        [SerializeField, Min(1.5f)] private float bossAttackInterval = 4f;
+
         [Header("Rotas | X: esquerda a direita, Y: defesa ao topo (0 a 1)")]
         [SerializeField] private Vector2[] route1 = null;
         [SerializeField] private Vector2[] route2 = null;
@@ -43,10 +49,13 @@ namespace OniWake
         private float previousScale;
         public int Health { get; private set; }
         public int MaxHealth => enemy.MaxHealth * enemies.Length;
-        public bool Won => Defeated == Total;
+        public OniBoss Boss { get; private set; }
+        private EnemyHealth[] bossTargets;
+        public bool Won => Boss != null && Boss.Health.CurrentHealth == 0;
         public bool Fighting => !Won && player.CurrentHealth > 0;
         public Rect PlayArea { get; private set; }
         public System.Collections.Generic.IReadOnlyList<EnemyHealth> Enemies => enemies;
+        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Targets => bossTargets ?? enemies;
 
         private void Start()
         {
@@ -148,6 +157,7 @@ namespace OniWake
                 player.transform.position = new Vector3(bounds.center.x, bounds.yMin + 0.75f, 0f);
                 defense.Fit(bounds, bounds.yMin + DefenseHeight, spacing);
             }
+            Boss?.Fit(route3, bounds, defense.transform.position);
             for (int lane = 0; lane < RouteCount; lane++)
             {
                 var previous = routes[lane];
@@ -183,6 +193,22 @@ namespace OniWake
         private void LateUpdate()
         {
             if (player.CurrentHealth <= 0) return;
+
+            // Resolve this after projectile impacts, before the HUD decides the result.
+            if (Defeated == Total)
+            {
+                Health = 0;
+                if (Choosing || Won) return;
+                if (Boss == null)
+                {
+                    var body = Instantiate(bossTemplate);
+                    Boss = new OniBoss(body, bossHealth);
+                    Boss.Fit(route3, Field, defense.transform.position);
+                    bossTargets = new[] { body };
+                }
+                Boss.Tick(player, bossDamage, bossAttackInterval);
+                return;
+            }
 
             // Include the unspawned reserve so the health bar never refills on entry.
             Health = (Total - spawned) * enemy.MaxHealth;
