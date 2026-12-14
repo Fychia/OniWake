@@ -11,7 +11,6 @@ namespace OniWake
     public sealed class ArenaHud : MonoBehaviour
     {
         [SerializeField] private PlayerHealth player = null;
-        [SerializeField] private EnemyHealth enemy = null;
         [SerializeField] private ArenaWaves waves = null;
         private Text waveLabel;
         private int displayedWave;
@@ -43,13 +42,16 @@ namespace OniWake
             safeArea = Box(canvas.transform, "Safe Area", 0, 0, 1, 1);
             FitScreen();
             playerBar = new HealthBar(this, "Jogador", Gold, false);
-            enemyBar = new HealthBar(this, "Inimigo", Coral, true);
+            enemyBar = new HealthBar(this, "Onis", Coral, true);
             var wavePanel = Box(safeArea, "Wave", .5f, 1, .5f, 1);
             wavePanel.sizeDelta = new Vector2(148, 60);
             wavePanel.anchoredPosition = new Vector2(0, -46);
             wavePanel.gameObject.AddComponent<Image>().color = Ink;
             waveLabel = Label(wavePanel, "", 21, Gold, 0, 1);
         }
+
+        public static float HeaderHeight(Rect area) =>
+            84f * Mathf.Min(area.width, area.height) / 640f;
 
         private void FitScreen()
         {
@@ -78,8 +80,8 @@ namespace OniWake
                 displayedWave = waves.Current;
                 waveLabel.text = $"Onda {displayedWave} de {ArenaWaves.Total}";
             }
-            if (enemy.CurrentHealth > 0)
-                enemyBar.Show(enemy.CurrentHealth, enemy.MaxHealth);
+            if (waves.Health > 0)
+                enemyBar.Show(waves.Health, waves.MaxHealth);
             else
                 enemyBar.Hide();
 
@@ -89,10 +91,13 @@ namespace OniWake
 
         private void Finish(bool won)
         {
-            player.GetComponent<PlayerMovement>().enabled = false;
             player.GetComponent<PlayerAttack>().enabled = false;
-            enemy.GetComponent<EnemyChase>().enabled = false;
-            enemy.GetComponent<EnemyContactDamage>().enabled = false;
+            player.GetComponent<KunaiLauncher>().enabled = false;
+            foreach (var enemy in waves.Enemies)
+            {
+                enemy.GetComponent<EnemyChase>().enabled = false;
+                enemy.GetComponent<EnemyContactDamage>().enabled = false;
+            }
 
             var overlay = Box(safeArea, "Result", 0, 0, 1, 1);
             overlay.SetAsFirstSibling();

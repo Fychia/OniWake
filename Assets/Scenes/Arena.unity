@@ -363,6 +363,9 @@ GameObject:
   - component: {fileID: 700004}
   - component: {fileID: 700005}
   - component: {fileID: 700006}
+  - component: {fileID: 700007}
+  - component: {fileID: 700008}
+  - component: {fileID: 700009}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -378,7 +381,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 700001}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -3.95, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -392,7 +395,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 700001}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e80c398070c64f3681918b8f4350614b, type: 3}
   m_Name:
@@ -455,9 +458,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 69c4c20ae76b45bd90465a5083d862b4, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  range: 2
-  damage: 10
-  cooldown: 0.5
+  arenaCamera: {fileID: 519420031}
+  waves: {fileID: 910004}
+  cooldown: 0.2
 --- !u!114 &900002 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 800005, guid: 2599201f95544b8a957a996362b9970a, type: 3}
@@ -510,7 +513,6 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   player: {fileID: 700004}
-  enemy: {fileID: 900002}
   waves: {fileID: 910004}
 --- !u!114 &910004
 MonoBehaviour:
@@ -591,3 +593,45 @@ SpriteRenderer:
   m_Size: {x: 1, y: 1}
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
+--- !u!114 &700007
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 628de65e709b477091b79762a5bd60c9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  otherStep: {fileID: 21300000, guid: 1adcb85d683f4571be14ac5031ccf004, type: 3}
+  step: {fileID: 21300000, guid: dd5fd24126d542a9ba1d25743f933f83, type: 3}
+  blink: {fileID: 21300000, guid: 0b2279b5c4274b2f80ca0beb997fb89e, type: 3}
+--- !u!114 &700008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700001}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b6962f7ec1c448f1a67a305f592b5c03, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+--- !u!114 &700009
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 04382237de2449d4b9c5bc29aff9ac95, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  waves: {fileID: 910004}
+  damage: 10
+  speed: 15
