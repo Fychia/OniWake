@@ -81,7 +81,7 @@ namespace OniWake
         }
 
         // Sweep each frame's segment against the oni silhouettes. Only the nearest
-        // intersection counts, even if the segment crosses both rows in one frame.
+        // intersection counts, even if the segment crosses two onis in one frame.
         private EnemyHealth FirstHit(Vector2 origin, Vector2 direction, float distance)
         {
             const float radius = 0.5f;
@@ -90,7 +90,7 @@ namespace OniWake
             for (int i = 0; i < enemies.Count; i++)
             {
                 var enemy = enemies[i];
-                if (enemy.CurrentHealth <= 0) continue;
+                if (!enemy.isActiveAndEnabled || enemy.CurrentHealth <= 0) continue;
                 Vector2 toEnemy = (Vector2)enemy.transform.position - origin;
                 float along = Vector2.Dot(toEnemy, direction);
                 float chordSquared = radius * radius - (toEnemy.sqrMagnitude - along * along);

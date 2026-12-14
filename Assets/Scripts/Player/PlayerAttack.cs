@@ -3,35 +3,67 @@ using UnityEngine.InputSystem;
 
 namespace OniWake
 {
-    // Convert a fresh pointer press into one directed attack. The equipped
-    // visual/projectile component handles its own effect and collision.
     [DefaultExecutionOrder(-10)]
     public sealed class PlayerAttack : MonoBehaviour
     {
         [SerializeField] private Camera arenaCamera = null;
         [SerializeField] private ArenaWaves waves = null;
-        [SerializeField, Min(0f)] private float cooldown = 0.2f;
+        [SerializeField, Min(0.01f)] private float cooldown = 0.2f;
         public event System.Action<Vector2> Attacked;
-        private float readyAt;
+
+        private Vector2 aim = Vector2.up;
+        private double readyAt = double.NegativeInfinity;
+        private bool aimingByTouch;
+        private bool trackingFinger;
+        private Vector2 lastMousePosition;
 
         private void LateUpdate()
         {
-            if (!waves.Fighting || Time.time < readyAt) return;
-
-            Vector2 point;
-            var touch = Touchscreen.current?.primaryTouch;
-            if (touch != null && touch.press.wasPressedThisFrame)
-                point = touch.startPosition.ReadValue();
-            else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
-                point = Mouse.current.position.ReadValue();
-            else
+            ReadAim();
+            if (!waves.Fighting)
+            {
+                readyAt = double.NegativeInfinity;
                 return;
+            }
+            double now = Time.timeAsDouble;
+            if (now + 0.00001 < readyAt) return;
 
+            // Keep the cadence across frame boundaries without bursts after a stall.
+            readyAt = (now - readyAt < cooldown ? readyAt : now) + cooldown;
+            Attacked?.Invoke(aim);
+        }
+
+        private void ReadAim()
+        {
+            var touch = Touchscreen.current?.primaryTouch;
+            var mouse = Mouse.current;
+            Vector2 cursor = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
+            bool mouseMoved = cursor != lastMousePosition;
+            lastMousePosition = cursor;
+
+            if (touch != null && (touch.press.isPressed || touch.press.wasReleasedThisFrame))
+            {
+                aimingByTouch = true;
+                if (touch.press.wasPressedThisFrame)
+                    trackingFinger = waves.PlayArea.Contains(touch.startPosition.ReadValue());
+
+                // Ignore an entire gesture that started on the HUD.
+                if (trackingFinger && touch.press.isPressed)
+                    AimAt(touch.position.ReadValue());
+                return;
+            }
+
+            if (mouse == null || cursor == Vector2.zero || (aimingByTouch && !mouseMoved)) return;
+            aimingByTouch = false;
+            AimAt(cursor);
+        }
+
+        private void AimAt(Vector2 point)
+        {
             if (!waves.PlayArea.Contains(point)) return;
             Vector2 offset = arenaCamera.ScreenToWorldPoint(point) - transform.position;
-            if (offset.sqrMagnitude < 0.0001f) return;
-            readyAt = Time.time + cooldown;
-            Attacked?.Invoke(offset.normalized);
+            if (offset.sqrMagnitude > 0.0001f)
+                aim = offset.normalized;
         }
     }
 }
