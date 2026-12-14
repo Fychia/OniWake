@@ -9,29 +9,19 @@ namespace OniWake
         [SerializeField, Min(0f)] private float stoppingDistance = 0.1f;
         public event System.Action<Transform> ContactStay;
 
-        private Vector2 start;
-        private float travel;
-        private float progress;
+        public float DefenseOffset => 0.5f + stoppingDistance;
+        public float Distance { get; private set; }
 
-        public void FitLane(float x, float entryY, float defenseY)
+        public void Place(OniRoute route, float distance)
         {
-            start = new Vector2(x, entryY);
-            travel = Mathf.Max(0.01f, entryY - defenseY - 0.5f - stoppingDistance);
-            transform.position = start + Vector2.down * (progress * travel);
+            Distance = distance;
+            transform.position = route.Position(distance);
         }
 
-        public void ResetLane()
+        public void Advance(OniRoute route, float limit)
         {
-            progress = 0f;
-            transform.position = start;
-        }
-
-        public void Advance(float minimumY)
-        {
-            float limit = Mathf.Clamp01((start.y - minimumY) / travel);
-            progress = Mathf.Min(limit, progress + speed * Time.deltaTime / travel);
-            transform.position = start + Vector2.down * (progress * travel);
-            if (progress >= 1f)
+            Place(route, Mathf.Min(limit, Distance + speed * Time.deltaTime));
+            if (Distance >= route.Length)
                 ContactStay?.Invoke(target);
         }
     }

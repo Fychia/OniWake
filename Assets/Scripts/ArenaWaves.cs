@@ -7,20 +7,28 @@ namespace OniWake
     {
         public const int Total = 3;
         private const float Delay = 2f;
-        private const int Lanes = 3;
-        private const int Count = Lanes * 2;
+        private const int Count = 6;
         private const float Gap = 1.25f;
+        private const float DefenseHeight = 1.6f;
 
         [SerializeField] private Camera arenaCamera = null;
         [SerializeField] private PlayerHealth player = null;
         [SerializeField] private EnemyHealth enemy = null;
 
-        // Entries 0..2 lead their lanes. Each subsequent entry follows i - Lanes.
+        [Header("Rotas | X: esquerda a direita, Y: defesa ao topo (0 a 1)")]
+        [SerializeField] private Vector2[] wave1 = null;
+        [SerializeField] private Vector2[] wave2 = null;
+        [SerializeField] private Vector2[] wave3 = null;
+        [SerializeField, Range(1, Total)] private int previewWave = 1;
+        [SerializeField] private bool showRouteInPlay = false;
+
         private readonly EnemyHealth[] enemies = new EnemyHealth[Count];
         private readonly EnemyChase[] chasers = new EnemyChase[Count];
-        private readonly float[] enterAt = new float[Count];
         private float? nextWaveAt;
         private DefenseLine defense;
+        private OniRoute route;
+        private LineRenderer guide;
+        private bool dirty;
         public Rect Field { get; private set; }
 
         public int Current { get; private set; } = 1;
@@ -33,59 +41,103 @@ namespace OniWake
 
         private void Start()
         {
-            // The scene instance already carries the prefab overrides and player target.
             for (int i = 0; i < Count; i++)
             {
                 enemies[i] = i == 0 ? enemy : Instantiate(enemy);
                 chasers[i] = enemies[i].GetComponent<EnemyChase>();
             }
             defense = new GameObject("Defense Line").AddComponent<DefenseLine>();
+            guide = new GameObject("Route Guide").AddComponent<LineRenderer>();
+            guide.transform.SetParent(transform, false);
+            guide.sharedMaterial = enemy.GetComponent<SpriteRenderer>().sharedMaterial;
+            guide.sortingOrder = -20;
+            guide.startColor = guide.endColor = new Color32(255, 224, 42, 215);
+            guide.widthMultiplier = 0.055f;
+            guide.numCornerVertices = 4;
+            guide.numCapVertices = 3;
             FitArena();
             StartWave();
         }
 
-        private void Update() => FitArena();
+        private void OnValidate() => dirty = true;
 
-        private void FitArena()
+        private void Update()
         {
-            Rect safe = Screen.safeArea;
+            FitArena();
+            guide.enabled = showRouteInPlay;
+        }
+
+        private Rect GetField(out Rect safe)
+        {
+            safe = Screen.safeArea;
             if (safe.width <= 0 || safe.height <= 0)
                 safe = arenaCamera.pixelRect;
 
             safe.yMax -= ArenaHud.HeaderHeight(safe);
             Vector2 min = arenaCamera.ScreenToWorldPoint(safe.min);
             Vector2 max = arenaCamera.ScreenToWorldPoint(safe.max);
-            var bounds = Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-            if (Field == bounds && PlayArea == safe) return;
-            Field = bounds;
-            PlayArea = safe;
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
 
-            float playerY = min.y + 0.75f;
-            float defenseY = playerY + 0.85f;
-            float spacing = Mathf.Min(3.6f, bounds.width * 0.32f, bounds.width * 0.5f - 0.6f);
-            player.transform.position = new Vector3(bounds.center.x, playerY, 0f);
-            defense.Fit(bounds, defenseY, spacing);
+        private OniRoute BuildRoute(int wave, Rect bounds)
+        {
+            Vector2[] points = wave == 1 ? wave1 : wave == 2 ? wave2 : wave3;
+            float stopY = bounds.yMin + DefenseHeight + enemy.GetComponent<EnemyChase>().DefenseOffset;
+            return new OniRoute(points, bounds, stopY);
+        }
+
+        private void FitArena()
+        {
+            Rect bounds = GetField(out Rect safe);
+            bool resized = Field != bounds || PlayArea != safe;
+            if (!resized && !dirty) return;
+            dirty = false;
+            if (resized)
+            {
+                Field = bounds;
+                PlayArea = safe;
+                float spacing = Mathf.Min(3.6f, bounds.width * 0.32f, bounds.width * 0.5f - 0.6f);
+                player.transform.position = new Vector3(bounds.center.x, bounds.yMin + 0.75f, 0f);
+                defense.Fit(bounds, bounds.yMin + DefenseHeight, spacing);
+            }
+            if (route == null) return;
+
+            var previous = route;
+            SetRoute();
+            float limit = route.Length;
             for (int i = 0; i < Count; i++)
             {
-                float x = bounds.center.x + (i % Lanes - 1) * spacing;
-                chasers[i].FitLane(x, max.y - 0.65f, defenseY);
+                if (!enemies[i].gameObject.activeSelf) continue;
+                float distance = Mathf.Min(limit, route.Remap(previous, chasers[i].Distance));
+                if (distance < 0f)
+                {
+                    // A shorter route may not have room for the tail yet.
+                    enemies[i].gameObject.SetActive(false);
+                    continue;
+                }
+                chasers[i].Place(route, distance);
+                limit = distance - Gap;
             }
+        }
+
+        private void SetRoute()
+        {
+            route = BuildRoute(Current, Field);
+            guide.positionCount = route.Points.Length;
+            guide.SetPositions(route.Points);
+            guide.enabled = showRouteInPlay;
         }
 
         private void StartWave()
         {
+            SetRoute();
             Health = 0;
             for (int i = 0; i < Count; i++)
             {
-                chasers[i].ResetLane();
-                if (Current > 1) enemies[i].Respawn(chasers[i].transform.position);
+                chasers[i].Place(route, 0f);
+                if (Current > 1) enemies[i].Respawn(route.Points[0]);
                 Health += enemies[i].CurrentHealth;
-                int lane = i % Lanes;
-                // Start in the center, then alternate the sides. Stagger the second arrivals.
-                float delay = lane == 1 ? 0f : lane == 0 ? 0.24f : 0.48f;
-                if (i >= Lanes) delay += 1.15f + lane * 0.18f;
-                enterAt[i] = Time.time + delay;
-                if (delay > 0f) enemies[i].gameObject.SetActive(false);
+                enemies[i].gameObject.SetActive(i == 0);
             }
         }
 
@@ -94,22 +146,20 @@ namespace OniWake
             if (player.CurrentHealth <= 0 || Won) return;
 
             Health = 0;
+            float limit = route.Length;
             for (int i = 0; i < Count; i++)
             {
                 if (enemies[i].CurrentHealth <= 0) continue;
-                // Queued onis count toward wave health but cannot be hit before entering.
                 Health += enemies[i].CurrentHealth;
-                float minimumY = Field.yMin;
-                if (i >= Lanes && enemies[i - Lanes].CurrentHealth > 0)
-                    minimumY = chasers[i - Lanes].transform.position.y + Gap;
+                if (limit < 0f) continue;
 
                 if (!enemies[i].gameObject.activeSelf)
                 {
-                    if (Time.time < enterAt[i] || minimumY > chasers[i].transform.position.y)
-                        continue;
+                    chasers[i].Place(route, 0f);
                     enemies[i].gameObject.SetActive(true);
                 }
-                chasers[i].Advance(minimumY);
+                chasers[i].Advance(route, limit);
+                limit = chasers[i].Distance - Gap;
             }
 
             if (Health > 0 || Won || player.CurrentHealth <= 0) return;
@@ -120,5 +170,27 @@ namespace OniWake
             Current++;
             StartWave();
         }
+
+#if UNITY_EDITOR
+        private void OnDrawGizmos()
+        {
+            if (!arenaCamera || !enemy || !Camera.current ||
+                Camera.current.cameraType != CameraType.SceneView) return;
+
+            var preview = Application.isPlaying ? route : BuildRoute(previewWave, GetField(out _));
+            if (preview == null) return;
+            var points = preview.Points;
+            Color old = Gizmos.color;
+            Gizmos.color = Color.yellow;
+            for (int i = 0; i < points.Length; i++)
+            {
+                if (i > 0) Gizmos.DrawLine(points[i - 1], points[i]);
+                Gizmos.DrawSphere(points[i], 0.075f);
+                UnityEditor.Handles.Label(points[i] + Vector3.up * 0.14f,
+                    i == points.Length - 1 ? "Defesa" : i.ToString());
+            }
+            Gizmos.color = old;
+        }
+#endif
     }
 }
