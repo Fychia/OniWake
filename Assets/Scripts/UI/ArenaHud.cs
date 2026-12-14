@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
@@ -20,6 +20,8 @@ namespace OniWake
         private static readonly Color Coral = new Color32(255, 108, 105, 255);
         private static readonly Color Ink = new Color32(21, 23, 39, 245);
         private RectTransform safeArea;
+        private CanvasScaler scaler;
+        private bool finished;
         private Font font;
         private HealthBar playerBar;
         private HealthBar enemyBar;
@@ -33,10 +35,8 @@ namespace OniWake
                 typeof(GraphicRaycaster));
             canvas.transform.SetParent(transform, false);
             canvas.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = canvas.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-            scaler.referenceResolution = new Vector2(640, 640);
+            scaler = canvas.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
 
             new GameObject("EventSystem", typeof(EventSystem), typeof(InputSystemUIInputModule))
                 .transform.SetParent(transform, false);
@@ -55,11 +55,13 @@ namespace OniWake
         {
             Rect area = Screen.safeArea;
             Vector2 size = new Vector2(Screen.width, Screen.height);
-            if (area == lastSafeArea && size == screenSize)
+            if (area.width <= 0 || area.height <= 0 || (area == lastSafeArea && size == screenSize))
                 return;
 
             screenSize = size;
             lastSafeArea = area;
+            // Scale the HUD against usable space, excluding cutouts and system bars.
+            scaler.scaleFactor = Mathf.Min(area.width, area.height) / 640f;
             safeArea.anchorMin = area.min / size;
             safeArea.anchorMax = area.max / size;
         }
@@ -67,6 +69,9 @@ namespace OniWake
         private void LateUpdate()
         {
             FitScreen();
+            if (finished)
+                return;
+
             playerBar.Show(player.CurrentHealth, player.MaxHealth);
             if (displayedWave != waves.Current)
             {
@@ -109,7 +114,7 @@ namespace OniWake
                 replay.interactable = false;
                 SceneManager.LoadScene(gameObject.scene.buildIndex);
             });
-            enabled = false;
+            finished = true;
         }
 
         private static RectTransform Box(Transform parent, string name,
