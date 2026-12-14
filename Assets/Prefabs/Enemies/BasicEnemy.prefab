@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 800002}
   - component: {fileID: 800003}
+  - component: {fileID: 800004}
   m_Layer: 0
   m_Name: BasicEnemy
   m_TagString: Untagged
@@ -47,3 +48,16 @@ MonoBehaviour:
   target: {fileID: 0}
   speed: 2
   stoppingDistance: 0.1
+--- !u!114 &800004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 800001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9f9f30547394314b4bec9b424a8d817, type: 3}
+  m_Name:
+  m_EditorClassIdentifier:
+  damage: 10

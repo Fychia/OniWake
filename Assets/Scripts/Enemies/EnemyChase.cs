@@ -10,6 +10,7 @@ namespace OniWake
         [SerializeField, Min(0f)] private float stoppingDistance = 0.1f;
 
         private Sprite marker;
+        public event System.Action<Transform> ContactStay;
 
         private void Awake()
         {
@@ -38,6 +39,9 @@ namespace OniWake
                                           Mathf.Abs(direction.y) / (halfHeight + stoppingDistance));
             float remaining = Mathf.Max(radius, offset.magnitude - speed * Time.deltaTime);
             transform.position = target.position + (Vector3)(direction * remaining);
+
+            if (remaining <= radius)
+                ContactStay?.Invoke(target);
         }
 
         private void OnDestroy()
