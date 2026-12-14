@@ -23,7 +23,6 @@ namespace OniWake
 
         private void Start()
         {
-            // PlayerMovement creates the renderer in Awake.
             visual = GetComponent<SpriteRenderer>();
             originalColor = visual.color;
         }
@@ -36,7 +35,7 @@ namespace OniWake
             currentHealth = Mathf.Max(0, currentHealth - damage);
             hitTime = Time.time;
             vulnerableAt = hitTime + invulnerabilitySeconds;
-            visual.color = Color.white;
+            visual.color = new Color(1f, 1f, 1f, 0.4f);
             showingHit = true;
 
             if (currentHealth == 0)

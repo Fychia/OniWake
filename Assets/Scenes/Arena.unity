@@ -362,6 +362,7 @@ GameObject:
   - component: {fileID: 700003}
   - component: {fileID: 700004}
   - component: {fileID: 700005}
+  - component: {fileID: 700006}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -566,3 +567,27 @@ MonoBehaviour:
   m_Name:
   m_EditorClassIdentifier:
   arenaCamera: {fileID: 519420031}
+--- !u!212 &700006
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 700001}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_Sprite: {fileID: 21300000, guid: 010a0caa746b4f57885e0f8fad875fba, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 1, y: 1}
+  m_MaskInteraction: 0
+  m_SpriteSortPoint: 0

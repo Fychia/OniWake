@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 800003}
   - component: {fileID: 800004}
   - component: {fileID: 800005}
+  - component: {fileID: 800006}
   m_Layer: 0
   m_Name: BasicEnemy
   m_TagString: Untagged
@@ -76,3 +77,27 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   maxHealth: 30
   currentHealth: 30
+--- !u!212 &800006
+SpriteRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 800001}
+  m_Enabled: 1
+  m_CastShadows: 0
+  m_ReceiveShadows: 0
+  m_RenderingLayerMask: 1
+  m_Materials:
+  - {fileID: 10754, guid: 0000000000000000f000000000000000, type: 0}
+  m_SortingLayerID: 0
+  m_SortingLayer: 0
+  m_SortingOrder: 0
+  m_Sprite: {fileID: 21300000, guid: a6a80bf56952400b9a26e4744bc17164, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_FlipX: 0
+  m_FlipY: 0
+  m_DrawMode: 0
+  m_Size: {x: 1, y: 1}
+  m_MaskInteraction: 0
+  m_SpriteSortPoint: 0

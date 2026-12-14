@@ -19,7 +19,6 @@ namespace OniWake
 
         private void Start()
         {
-            // EnemyChase creates the renderer in Awake.
             visual = GetComponent<SpriteRenderer>();
             originalColor = visual.color;
             if (currentHealth == 0)
@@ -47,7 +46,7 @@ namespace OniWake
                 return;
             }
 
-            visual.color = Color.white;
+            visual.color = new Color(1f, 1f, 1f, 0.4f);
             CancelInvoke(nameof(RestoreColor));
             Invoke(nameof(RestoreColor), 0.1f);
         }
