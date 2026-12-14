@@ -32,6 +32,7 @@ namespace OniWake
         public Rect Field { get; private set; }
 
         public int Current { get; private set; } = 1;
+        public PlayerExperience Experience { get; private set; }
         public int Health { get; private set; }
         public int MaxHealth => enemy.MaxHealth * enemies.Length;
         public bool Won => Current == Total && Health == 0;
@@ -41,9 +42,11 @@ namespace OniWake
 
         private void Start()
         {
+            Experience = player.GetComponent<PlayerExperience>();
             for (int i = 0; i < Count; i++)
             {
                 enemies[i] = i == 0 ? enemy : Instantiate(enemy);
+                enemies[i].Defeated += Experience.Gain;
                 chasers[i] = enemies[i].GetComponent<EnemyChase>();
             }
             defense = new GameObject("Defense Line").AddComponent<DefenseLine>();

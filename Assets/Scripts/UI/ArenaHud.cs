@@ -14,6 +14,11 @@ namespace OniWake
         [SerializeField] private ArenaWaves waves = null;
         private Text waveLabel;
         private int displayedWave;
+        private Text xpLabel;
+        private RectTransform xpFill;
+        private int displayedLevel;
+        private int displayedXp;
+        private int displayedCost;
 
         private static readonly Color Gold = new Color32(255, 193, 87, 255);
         private static readonly Color Coral = new Color32(255, 108, 105, 255);
@@ -47,7 +52,15 @@ namespace OniWake
             wavePanel.sizeDelta = new Vector2(148, 60);
             wavePanel.anchoredPosition = new Vector2(0, -46);
             wavePanel.gameObject.AddComponent<Image>().color = Ink;
-            waveLabel = Label(wavePanel, "", 21, Gold, 0, 1);
+            waveLabel = Label(wavePanel, "", 20, Gold, .55f, 1);
+            xpLabel = Label(wavePanel, "", 17, Color.white, .17f, .59f);
+            xpLabel.resizeTextForBestFit = true;
+            xpLabel.resizeTextMinSize = 11;
+            xpLabel.resizeTextMaxSize = 17;
+            var track = Box(wavePanel, "XP", .05f, .06f, .95f, .16f);
+            track.gameObject.AddComponent<Image>().color = new Color32(64, 67, 85, 255);
+            xpFill = Box(track, "Fill", 0, 0, 1, 1);
+            xpFill.gameObject.AddComponent<Image>().color = new Color32(96, 224, 213, 255);
         }
 
         public static float HeaderHeight(Rect area) =>
@@ -75,6 +88,7 @@ namespace OniWake
                 return;
 
             playerBar.Show(player.CurrentHealth, player.MaxHealth);
+            ShowExperience(waves.Experience);
             if (displayedWave != waves.Current)
             {
                 displayedWave = waves.Current;
@@ -87,6 +101,18 @@ namespace OniWake
 
             if (player.CurrentHealth <= 0 || waves.Won)
                 Finish(player.CurrentHealth > 0);
+        }
+
+        private void ShowExperience(PlayerExperience experience)
+        {
+            if (displayedLevel == experience.Level && displayedXp == experience.CurrentXp &&
+                displayedCost == experience.RequiredXp) return;
+
+            displayedLevel = experience.Level;
+            displayedXp = experience.CurrentXp;
+            displayedCost = experience.RequiredXp;
+            xpLabel.text = $"Nv. {displayedLevel}  XP {displayedXp}/{displayedCost}";
+            xpFill.anchorMax = new Vector2((float)displayedXp / displayedCost, 1);
         }
 
         private void Finish(bool won)

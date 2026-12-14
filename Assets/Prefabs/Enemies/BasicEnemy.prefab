@@ -78,6 +78,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   maxHealth: 30
   currentHealth: 30
+  xpReward: 10
 --- !u!212 &800006
 SpriteRenderer:
   m_ObjectHideFlags: 0

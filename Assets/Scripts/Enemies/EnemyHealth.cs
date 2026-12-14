@@ -6,6 +6,8 @@ namespace OniWake
     {
         [SerializeField, Min(1)] private int maxHealth = 30;
         [SerializeField, Min(0)] private int currentHealth = 30;
+        [SerializeField, Min(0)] private int xpReward = 10;
+        public event System.Action<int> Defeated;
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
 
@@ -43,6 +45,7 @@ namespace OniWake
             if (currentHealth == 0)
             {
                 gameObject.SetActive(false);
+                Defeated?.Invoke(xpReward);
                 return;
             }
 
