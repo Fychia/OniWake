@@ -6,10 +6,12 @@ namespace OniWake
     public sealed class OniRoute
     {
         public Vector3[] Points { get; }
+        public Vector3[] Waypoints { get; }
         private readonly float[] distances;
+        public float DistanceAt(int index) => distances[index];
         public float Length => distances[distances.Length - 1];
 
-        public OniRoute(Vector2[] normalized, Rect field, float stopY)
+        public OniRoute(Vector2[] normalized, Rect field, float stopY, float rounding = 0f)
         {
             // Reserve room for the sprite and keep the last segment at the defense line.
             float inset = Mathf.Min(0.6f, field.width * 0.5f);
@@ -18,25 +20,56 @@ namespace OniWake
                 normalized = new[] { new Vector2(0.5f, 1f) };
 
             int count = normalized.Length;
-            Points = new Vector3[count + 1];
+            Waypoints = new Vector3[count + 1];
             for (int i = 0; i < count; i++)
             {
                 Vector2 p = normalized[i];
-                Points[i] = new Vector3(Mathf.Lerp(field.xMin + inset, field.xMax - inset, p.x),
+                Waypoints[i] = new Vector3(Mathf.Lerp(field.xMin + inset, field.xMax - inset, p.x),
                     Mathf.Lerp(stopY, top, p.y), 0f);
             }
-            Points[count] = new Vector3(Points[count - 1].x, stopY, 0f);
+            Waypoints[count] = new Vector3(Waypoints[count - 1].x, stopY, 0f);
+            Points = rounding > 0f ? RoundTurns(Waypoints, rounding) : Waypoints;
 
             distances = new float[Points.Length];
             for (int i = 1; i < Points.Length; i++)
                 distances[i] = distances[i - 1] + Vector3.Distance(Points[i - 1], Points[i]);
         }
 
+        // Cubic quarter turns keep the chain moving through bends without the
+        // stop-and-snap of a rigid link pivoting around a right angle.
+        private static Vector3[] RoundTurns(Vector3[] path, float radius)
+        {
+            var samples = new System.Collections.Generic.List<Vector3> { path[0] };
+            for (int i = 1; i < path.Length - 1; i++)
+            {
+                Vector3 corner = path[i];
+                Vector3 incoming = path[i - 1] - corner;
+                Vector3 outgoing = path[i + 1] - corner;
+                float trim = Mathf.Min(radius, .49f * Mathf.Min(incoming.magnitude, outgoing.magnitude));
+                Vector3 a = incoming.normalized * trim;
+                Vector3 b = outgoing.normalized * trim;
+                for (int j = 0; j <= 8; j++)
+                {
+                    float t = j / 8f;
+                    float u = 1f - t;
+                    samples.Add(corner + a * (u * u * (u + 1.343f * t))
+                        + b * (t * t * (t + 1.343f * u)));
+                }
+            }
+            samples.Add(path[path.Length - 1]);
+            return samples.ToArray();
+        }
+
         private int SegmentEnd(float distance)
         {
-            int i = 1;
-            while (i < Points.Length - 1 && distances[i] < distance) i++;
-            return i;
+            int low = 1, high = Points.Length - 1;
+            while (low < high)
+            {
+                int mid = (low + high) / 2;
+                if (distances[mid] < distance) low = mid + 1;
+                else high = mid;
+            }
+            return low;
         }
 
         public Vector3 Position(float distance)

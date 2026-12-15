@@ -11,11 +11,12 @@ namespace OniWake
         public int CurrentHealth => currentHealth;
         public int MaxHealth => maxHealth;
 
-        public float HitRadius { get; private set; } = 0.5f;
+        private float baseRadius = .5f;
+        public float HitRadius => baseRadius * transform.localScale.x;
 
         public void InitializeBoss(int health, float hitRadius)
         {
-            HitRadius = hitRadius;
+            baseRadius = hitRadius;
             maxHealth = currentHealth = health;
             xpReward = 0;
         }

@@ -7,23 +7,18 @@ namespace OniWake
     {
         private const float BodyRadius = .40f;
         private const float HeadRadius = .56f;
-        // Space between the first waypoint and the HUD that fits a body sprite.
-        private const float Entrance = .54f;
-        private const float WarningDuration = 1.25f;
-        private static readonly Color Violet = new Color32(201, 128, 255, 255);
-        private static readonly Color Danger = new Color32(255, 64, 52, 255);
+        private const float PlayerRadius = .32f;
+        private float size;
+        public float Spacing => 2f * BodyRadius * size;
+        private float nextHit;
         private readonly Transform root;
         private readonly float[] collapsed;
         private readonly SpriteRenderer[] remnants;
         private readonly Transform leader;
         private float headDistance;
+        private float pursuitSide;
         private readonly LineRenderer seal;
-        private readonly LineRenderer warning;
-        private readonly LineRenderer bolt;
         private OniRoute route;
-        private Vector3 defense;
-        private float elapsed;
-        private float flash;
 
         public EnemyHealth[] Parts { get; }
         public int MaxHealth { get; }
@@ -36,7 +31,6 @@ namespace OniWake
                 return sum;
             }
         }
-        public bool Charging => warning.enabled && root.gameObject.activeSelf;
 
         public OniBoss(EnemyHealth template, Sprite head, Sprite body,
             int segments, int initial, int increment)
@@ -84,9 +78,7 @@ namespace OniWake
                 float radius = i % 4 == 0 ? .92f : .75f;
                 seal.SetPosition(i, new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0) * radius);
             }
-            warning = Line("Aviso", material, 2, -2, .12f);
-            bolt = Line("Raio", material, 13, 3, .085f);
-            warning.enabled = bolt.enabled = false;
+            seal.startColor = seal.endColor = new Color32(201, 128, 255, 255);
         }
 
         private LineRenderer Line(string name, Material material, int points, int order, float width)
@@ -101,38 +93,39 @@ namespace OniWake
             return line;
         }
 
-        public static OniRoute BuildRoute(Vector2[] points, Rect bounds, float defenseY)
+        public static OniRoute BuildRoute(Vector2[] points, Rect bounds)
         {
-            // Leave room for the rotating seal around the leading fragment.
-            bounds.xMin += .36f;
-            bounds.xMax -= .36f;
-            bounds.yMax -= .32f;
-            var start = new Vector2(.5f, 1f);
-            if (points != null && points.Length > 0 && points[0] != start)
-            {
-                var path = new Vector2[points.Length + 1];
-                path[0] = start;
-                points.CopyTo(path, 1);
-                points = path;
-            }
-            return new OniRoute(points, bounds, defenseY + 1.05f);
+            if (points == null || points.Length == 0) points = new[] { Vector2.up };
+            var path = new Vector2[points.Length + 1];
+            points.CopyTo(path, 0);
+            path[0] = new Vector2(points[0].x > .5f ? 1f : 0f, 1f);
+            path[path.Length - 1] = new Vector2(.5f, .07f);
+            bounds.xMin += .12f;
+            bounds.xMax -= .12f;
+            bounds.yMax -= .10f;
+            return new OniRoute(path, bounds, bounds.yMin + 1.15f, .42f);
         }
 
-        public void Fit(OniRoute next, Vector3 defensePosition, float width)
+        public void Fit(OniRoute next, float spacing)
         {
-            defense = defensePosition;
-            if (route != null)
-            {
-                headDistance = next.Remap(route, headDistance);
-            }
+            headDistance = route == null ? 0f : next.Remap(route, headDistance);
             route = next;
+            // Reserve the last approach to the samurai. Test actual chord spacing
+            // through every turn, so the tail can enter before contact stops motion.
+            size = spacing / (2f * BodyRadius);
+            float end = route.DistanceAt(route.Points.Length - 2);
+            while (size > .01f)
+            {
+                float tail = Behind(end, size * (HeadRadius + BodyRadius));
+                for (int i = 1; i < Parts.Length && tail >= 0f; i++) tail = Behind(tail, Spacing);
+                if (tail >= 0f) break;
+                size *= .97f;
+            }
+            leader.localScale = Vector3.one * (1.2f * size);
             PlaceBody();
-            float half = width * .5f - .36f;
-            warning.SetPosition(0, defense - Vector3.right * half);
-            warning.SetPosition(1, defense + Vector3.right * half);
         }
 
-        private void Move(float dt, float speed, float recoilDistance, float recoilDuration)
+        private void Move(float dt, float speed, float recoilDistance, float recoilDuration, float playerX)
         {
             float recoil = 0f;
             bool shrinking = false;
@@ -145,9 +138,19 @@ namespace OniWake
                 // Sum simultaneous kills. Each contributes exactly one eased retreat.
                 recoil += Mathf.SmoothStep(0f, 1f, collapsed[i]) - Mathf.SmoothStep(0f, 1f, before);
             }
-            headDistance = shrinking
-                ? Mathf.Max(0f, headDistance - recoilDistance * recoil)
-                : Mathf.Min(route.Length, headDistance + speed * dt);
+            if (shrinking)
+                headDistance = Mathf.Max(0f, headDistance - recoilDistance * size * recoil);
+            else if (headDistance < route.Length)
+                headDistance = Mathf.Min(route.Length, headDistance + speed * dt);
+            else
+            {
+                // Extend only the end of the path. Reversing and recoil unwind
+                // this same horizontal stretch before returning to the zigzag.
+                float target = playerX - route.Points[route.Points.Length - 1].x;
+                if (headDistance == route.Length) pursuitSide = Mathf.Sign(target);
+                float goal = route.Length + Mathf.Max(0f, pursuitSide * target);
+                headDistance = Mathf.MoveTowards(headDistance, goal, speed * dt);
+            }
             PlaceBody();
         }
 
@@ -155,6 +158,7 @@ namespace OniWake
         // Equal arc lengths alone squeeze sprites together around corners.
         private float Behind(float front, float gap)
         {
+            if (front <= 0f) return front - gap;
             Vector3 center = Position(front);
             float near = front - gap;
             float square = gap * gap;
@@ -172,11 +176,11 @@ namespace OniWake
 
         private void PlaceBody()
         {
-            leader.position = route.Position(headDistance);
+            leader.position = Position(headDistance);
             seal.transform.position = leader.position;
-            seal.transform.localScale = Vector3.one * .8f;
+            seal.transform.localScale = Vector3.one * (.8f * size);
             float front = headDistance;
-            float radius = HeadRadius;
+            float radius = HeadRadius * size;
             for (int i = 0; i < Parts.Length; i++)
             {
                 var part = Parts[i];
@@ -186,74 +190,64 @@ namespace OniWake
                 remnant.enabled = false;
                 if (scale <= 0f) continue;
 
-                float nextRadius = BodyRadius * scale;
+                float nextRadius = BodyRadius * scale * size;
                 front = Behind(front, radius + nextRadius);
                 radius = nextRadius;
-                bool visible = front >= -Entrance;
-                if (alive && part.gameObject.activeSelf != visible) part.gameObject.SetActive(visible);
-                if (!visible) continue;
+                // Bring each link in through the side margin at point zero.
+                float entrance = Mathf.Min(.48f, Spacing);
+                float reveal = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-entrance, -entrance * .55f, front));
+                if (reveal <= 0f)
+                {
+                    if (part.gameObject.activeSelf) part.gameObject.SetActive(false);
+                    continue;
+                }
 
                 Transform link = alive ? part.transform : remnant.transform;
-                if (!alive)
-                {
-                    remnant.enabled = true;
-                    link.localScale = Vector3.one * (.89f * scale);
-                }
                 link.position = Position(front);
+                link.localScale = Vector3.one * (size * reveal * (alive ? 1f : .89f * scale));
+                if (alive && !part.gameObject.activeSelf) part.gameObject.SetActive(true);
+                if (!alive) remnant.enabled = true;
                 Vector3 tangent = Position(front + .12f) - Position(front - .12f);
                 if (tangent.sqrMagnitude > .0001f)
                     link.rotation = Quaternion.FromToRotation(Vector3.down, tangent);
             }
         }
 
-        private Vector3 Position(float distance) => distance < 0f
-            ? route.Points[0] + Vector3.down * distance
-            : route.Position(distance);
+        private Vector3 Position(float distance)
+        {
+            if (distance < 0f)
+                return route.Points[0] + (route.Points[1] - route.Points[0]).normalized * distance;
+            if (distance > route.Length)
+                return route.Points[route.Points.Length - 1] + Vector3.right * (pursuitSide * (distance - route.Length));
+            return route.Position(distance);
+        }
 
         public void Finish()
         {
-            warning.enabled = bolt.enabled = seal.enabled = false;
+            seal.enabled = false;
             foreach (var remnant in remnants) remnant.enabled = false;
         }
 
         public void Tick(PlayerHealth player, int damage, float interval, float speed,
             float recoilDistance, float recoilDuration)
         {
-            float dt = Time.deltaTime;
-            elapsed += dt;
-            flash -= dt;
-            bolt.enabled = flash > 0f;
-            float charge = Mathf.Clamp01(1f - (interval - elapsed) / WarningDuration);
-            seal.transform.Rotate(0, 0, dt * (32f + 160f * charge));
-            seal.startColor = seal.endColor = Color.Lerp(Violet, Color.yellow, charge);
-            Move(dt, charge <= 0f ? speed : 0f, recoilDistance, recoilDuration);
-            if (charge <= 0f) return;
+            seal.transform.Rotate(0, 0, Time.deltaTime * 32f);
+            float reach = HeadRadius * size + PlayerRadius;
+            bool atPlayer = Vector2.Distance(player.transform.position, leader.position) <= reach;
+            Move(Time.deltaTime, atPlayer ? 0f : speed, recoilDistance, recoilDuration, player.transform.position.x);
+            if (Time.time < nextHit) return;
 
-            // A frame hitch must never skip the warning.
-            if (!warning.enabled)
+            Vector2 target = player.transform.position;
+            bool touching = Vector2.Distance(target, leader.position) <= HeadRadius * size + PlayerRadius;
+            foreach (var part in Parts)
             {
-                warning.enabled = true;
-                elapsed = interval - WarningDuration;
+                if (touching) break;
+                touching = part.isActiveAndEnabled &&
+                    Vector2.Distance(target, part.transform.position) <= BodyRadius * size + PlayerRadius;
             }
-            warning.widthMultiplier = .12f + .15f * charge;
-            warning.startColor = warning.endColor =
-                Color.Lerp(Danger, Color.yellow, Mathf.PingPong(elapsed * 5f, 1f));
-            if (elapsed < interval) return;
-
-            elapsed = 0f;
-            warning.enabled = false;
-            flash = .18f;
-            bolt.enabled = true;
-            bolt.startColor = Color.white;
-            bolt.endColor = Color.yellow;
-            for (int i = 0; i < bolt.positionCount; i++)
-            {
-                float t = i / (bolt.positionCount - 1f);
-                float offset = i % 2 == 0 ? 0f : (i % 4 == 1 ? .16f : -.16f);
-                bolt.SetPosition(i, Vector3.Lerp(leader.position, defense, t) + Vector3.right * offset);
-            }
+            if (!touching) return;
             player.TakeDamage(damage);
-            if (player.CurrentHealth <= 0) bolt.enabled = false;
+            nextHit = Time.time + interval;
         }
     }
 }

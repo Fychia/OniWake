@@ -6,6 +6,19 @@ namespace OniWake
     [DefaultExecutionOrder(150)]
     public sealed class CharacterFrames : MonoBehaviour
     {
+        [System.Serializable]
+        private class SamuraiSkin
+        {
+            public string name;
+            public Sprite rest, step, otherStep, blink, windup, release;
+        }
+
+        [SerializeField, Min(0)] private int equippedSkin;
+        [SerializeField] private SamuraiSkin[] skins;
+        private SamuraiSkin current;
+        private PlayerAttack attack;
+        private float releasedUntil;
+        private bool throwLeft;
         [SerializeField] private Sprite step = null;
         [SerializeField] private Sprite otherStep = null;
         [SerializeField] private Sprite blink = null;
@@ -30,11 +43,37 @@ namespace OniWake
             visual = Visual;
             rest = visual.sprite;
             enemy = GetComponent<EnemyHealth>();
-            motion = enemy ? (Behaviour)GetComponent<EnemyChase>() : GetComponent<PlayerAttack>();
+            attack = GetComponent<PlayerAttack>();
+            motion = enemy ? (Behaviour)GetComponent<EnemyChase>() : attack;
+            ApplySkin();
+        }
+
+        private void ApplySkin()
+        {
+            if (!attack || skins == null || skins.Length == 0) return;
+            var skin = skins[Mathf.Clamp(equippedSkin, 0, skins.Length - 1)];
+            if (skin == current || !skin.rest) return;
+            current = skin;
+            rest = skin.rest;
+            step = skin.step;
+            otherStep = skin.otherStep;
+            blink = skin.blink;
+        }
+
+        private void Release(Vector2 direction)
+        {
+            throwLeft = direction.x < 0f;
+            releasedUntil = Time.time + .08f;
+        }
+
+        private void OnDisable()
+        {
+            if (attack) attack.Attacked -= Release;
         }
 
         private void OnEnable()
         {
+            if (attack) attack.Attacked += Release;
             ApplyScale();
             previous = transform.position;
             if (enemy) lastHealth = enemy.CurrentHealth;
@@ -60,8 +99,10 @@ namespace OniWake
         {
             if (appliedScale != portraitScale) ApplyScale();
             Vector2 position = transform.position;
-            float distance = enemy ? Vector2.Distance(previous, position) : 0f;
+            float distance = Vector2.Distance(previous, position);
             previous = position;
+            if (attack && Time.timeScale == 0f) return;
+            ApplySkin();
 
             if (!motion.enabled)
             {
@@ -77,6 +118,20 @@ namespace OniWake
                 if (Time.time < hurtUntil)
                 {
                     Pose(hurt);
+                    return;
+                }
+            }
+
+            if (current != null)
+            {
+                if (Time.time < releasedUntil && current.release)
+                {
+                    Pose(current.release, throwLeft);
+                    return;
+                }
+                if (attack.UntilShot <= .055 && current.windup)
+                {
+                    Pose(current.windup, attack.AimLeft);
                     return;
                 }
             }

@@ -396,12 +396,12 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 700001}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e80c398070c64f3681918b8f4350614b, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  arenaCamera: {fileID: 519420031}
+  waves: {fileID: 910004}
   speed: 5
 --- !u!114 &700004
 MonoBehaviour:
@@ -446,7 +446,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   arenaCamera: {fileID: 519420031}
   waves: {fileID: 910004}
-  cooldown: 0.2
+  cooldown: 0.3
 --- !u!1 &910001
 GameObject:
   m_ObjectHideFlags: 0
@@ -507,11 +507,15 @@ MonoBehaviour:
   headSprite: {fileID: 21300000, guid: c16eae4d8bd347fbbf7dd735a65de48c, type: 3}
   segmentSprite: {fileID: 21300000, guid: c0d65693c72a4ee9b1d6715cad607347, type: 3}
   bodySegments: 10
+  additionalSegments: 55
+  bodySpacing: 0.5
   firstSegmentHealth: 100
-  segmentHealthIncrement: 100
-  bossDamage: 15
-  bossAttackInterval: 42
-  advanceSpeed: 0.042
+  segmentHealthIncrement: 5
+  contactDamage: 15
+  contactInterval: 3
+  advanceSpeed: 0.105
+  speedMultiplier: 2
+  rewardPercent: 10
   recoilDistance: 0.8
   recoilDuration: 0.52
   route1:
@@ -527,13 +531,24 @@ MonoBehaviour:
   - {x: 0.12, y: 0.4}
   - {x: 0.68, y: 0.4}
   route3:
-  - {x: 0.5, y: 1}
-  - {x: 0.92, y: 0.77}
-  - {x: 0.92, y: 0.54}
-  - {x: 0.5, y: 0.37}
-  - {x: 0.08, y: 0.54}
-  - {x: 0.08, y: 0.25}
-  - {x: 0.32, y: 0.12}
+  - {x: 0, y: 1}
+  - {x: 1, y: 1}
+  - {x: 1, y: 0.9}
+  - {x: 0, y: 0.9}
+  - {x: 0, y: 0.8}
+  - {x: 1, y: 0.8}
+  - {x: 1, y: 0.7}
+  - {x: 0, y: 0.7}
+  - {x: 0, y: 0.6}
+  - {x: 1, y: 0.6}
+  - {x: 1, y: 0.5}
+  - {x: 0, y: 0.5}
+  - {x: 0, y: 0.4}
+  - {x: 1, y: 0.4}
+  - {x: 1, y: 0.3}
+  - {x: 0, y: 0.3}
+  - {x: 0, y: 0.2}
+  - {x: 0.5, y: 0.2}
   activeRoute: 3
   showRouteInPlay: 0
 --- !u!1 &920001
@@ -620,7 +635,7 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 21300000, guid: 010a0caa746b4f57885e0f8fad875fba, type: 3}
+  m_Sprite: {fileID: 21300000, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -642,9 +657,20 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   portraitScale: 0.85
   visual: {fileID: 700006}
-  otherStep: {fileID: 21300000, guid: 1adcb85d683f4571be14ac5031ccf004, type: 3}
-  step: {fileID: 21300000, guid: dd5fd24126d542a9ba1d25743f933f83, type: 3}
-  blink: {fileID: 21300000, guid: 0b2279b5c4274b2f80ca0beb997fb89e, type: 3}
+  equippedSkin: 0
+  skins:
+  - name: Ronin
+    rest: {fileID: 21300000, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+    step: {fileID: 21300001, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+    otherStep: {fileID: 21300002, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+    blink: {fileID: 21300003, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+    windup: {fileID: 21300004, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+    release: {fileID: 21300005, guid: eb0bd01172884ea6ac4b5113ff39064c, type: 3}
+  - name: Armadura
+    rest: {fileID: 21300000, guid: 010a0caa746b4f57885e0f8fad875fba, type: 3}
+    step: {fileID: 21300000, guid: dd5fd24126d542a9ba1d25743f933f83, type: 3}
+    otherStep: {fileID: 21300000, guid: 1adcb85d683f4571be14ac5031ccf004, type: 3}
+    blink: {fileID: 21300000, guid: 0b2279b5c4274b2f80ca0beb997fb89e, type: 3}
 --- !u!114 &700008
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -671,4 +697,4 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   waves: {fileID: 910004}
   damage: 10
-  speed: 15
+  speed: 12

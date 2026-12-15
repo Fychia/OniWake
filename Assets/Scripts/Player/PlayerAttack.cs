@@ -8,20 +8,23 @@ namespace OniWake
     {
         [SerializeField] private Camera arenaCamera = null;
         [SerializeField] private ArenaWaves waves = null;
-        [SerializeField, Min(0.01f)] private float cooldown = 0.2f;
+        [SerializeField, Min(0.01f)] private float cooldown = 0.3f;
+        public double UntilShot => readyAt - Time.timeAsDouble;
+        public bool AimLeft => aim.x < 0f;
         public event System.Action<Vector2> Attacked;
 
         private Vector2 aim = Vector2.up;
         private double readyAt = double.NegativeInfinity;
         private bool aimingByTouch;
-        private bool trackingFinger;
+        private PlayerMovement controls;
         private Vector2 lastMousePosition;
+
+        private void Awake() => controls = GetComponent<PlayerMovement>();
 
         private void LateUpdate()
         {
             if (waves.Choosing)
             {
-                trackingFinger = false;
                 aimingByTouch = true;
                 if (Mouse.current != null) lastMousePosition = Mouse.current.position.ReadValue();
                 return;
@@ -42,21 +45,15 @@ namespace OniWake
 
         private void ReadAim()
         {
-            var touch = Touchscreen.current?.primaryTouch;
             var mouse = Mouse.current;
             Vector2 cursor = mouse != null ? mouse.position.ReadValue() : Vector2.zero;
             bool mouseMoved = cursor != lastMousePosition;
             lastMousePosition = cursor;
 
-            if (touch != null && (touch.press.isPressed || touch.press.wasReleasedThisFrame))
+            if (controls.TouchActive)
             {
                 aimingByTouch = true;
-                if (touch.press.wasPressedThisFrame)
-                    trackingFinger = waves.PlayArea.Contains(touch.startPosition.ReadValue());
-
-                // Ignore an entire gesture that started on the HUD.
-                if (trackingFinger && touch.press.isPressed)
-                    AimAt(touch.position.ReadValue());
+                if (controls.AimPoint is Vector2 point) AimAt(point);
                 return;
             }
 

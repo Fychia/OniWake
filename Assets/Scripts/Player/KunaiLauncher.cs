@@ -8,7 +8,8 @@ namespace OniWake
     {
         [SerializeField] private ArenaWaves waves = null;
         [SerializeField, Min(1)] private int damage = 10;
-        [SerializeField, Min(1f)] private float speed = 15f;
+        [SerializeField, Min(1f)] private float speed = 12f;
+        public float BaseSpeed => speed;
         public int BaseDamage => damage;
         public const int LightningDamage = 5;
         private const float LightningRange = 2.8f;
@@ -27,6 +28,8 @@ namespace OniWake
             public Vector2 Direction;
             public int Damage;
             public int HitsLeft;
+            public int Bounces;
+            public float Speed;
             public Discharge Lightning;
             public readonly HashSet<EnemyHealth> Hits = new HashSet<EnemyHealth>();
         }
@@ -58,16 +61,28 @@ namespace OniWake
             var upgrades = waves.Upgrades;
             var discharge = upgrades.Lightning > 0 ? new Discharge
             {
-                Remaining = Mathf.Min(KunaiUpgrades.TargetLimit, upgrades.Lightning),
-                Damage = LightningDamage + KunaiUpgrades.Bonus(upgrades.Lightning)
+                Remaining = upgrades.Lightning,
+                Damage = LightningDamage
             } : null;
-            Fire(direction, discharge);
+            FireRow(direction, discharge);
             if (upgrades.Triple == 0) return;
-            Fire(Quaternion.Euler(0, 0, -12f) * direction, discharge);
-            Fire(Quaternion.Euler(0, 0, 12f) * direction, discharge);
+            FireRow(Quaternion.Euler(0, 0, -12f) * direction, discharge);
+            FireRow(Quaternion.Euler(0, 0, 12f) * direction, discharge);
         }
 
-        private void Fire(Vector2 direction, Discharge discharge)
+        private void FireRow(Vector2 direction, Discharge discharge)
+        {
+            var upgrades = waves.Upgrades;
+            Vector2 lateral = new Vector2(-direction.y, direction.x);
+            float spacing = .24f * KunaiUpgrades.Size(upgrades.Giant);
+            for (int i = 0; i <= upgrades.Volley; i++)
+            {
+                float offset = (i - upgrades.Volley * .5f) * spacing;
+                Fire(direction, discharge, (Vector2)transform.position + lateral * offset);
+            }
+        }
+
+        private void Fire(Vector2 direction, Discharge discharge, Vector2 origin)
         {
             Shot shot = pool.Find(item => !item.Visual.enabled);
             if (shot == null)
@@ -80,12 +95,15 @@ namespace OniWake
             }
 
             shot.Direction = direction;
-            shot.Damage = KunaiUpgrades.ProjectileDamage(damage, waves.Upgrades.Triple)
-                + KunaiUpgrades.Bonus(waves.Upgrades.Pierce);
-            shot.HitsLeft = 1 + Mathf.Min(KunaiUpgrades.TargetLimit, waves.Upgrades.Pierce);
+            var upgrades = waves.Upgrades;
+            shot.Damage = KunaiUpgrades.ProjectileDamage(damage, upgrades.Triple, upgrades.Giant, upgrades.Volley);
+            shot.Speed = KunaiUpgrades.Velocity(speed, upgrades.Speed);
+            shot.Visual.transform.localScale = Vector3.one * KunaiUpgrades.Size(upgrades.Giant);
+            shot.HitsLeft = 1 + upgrades.Pierce;
+            shot.Bounces = upgrades.Scatter;
             shot.Lightning = discharge;
             shot.Hits.Clear();
-            shot.Visual.transform.SetPositionAndRotation(transform.position,
+            shot.Visual.transform.SetPositionAndRotation(origin,
                 Quaternion.FromToRotation(Vector3.up, direction));
             shot.Visual.enabled = true;
         }
@@ -103,16 +121,30 @@ namespace OniWake
                 }
 
                 Vector2 origin = shot.Visual.transform.position;
-                float distance = speed * Time.deltaTime;
-                while (shot.HitsLeft > 0)
+                float distance = shot.Speed * Time.deltaTime;
+                while (shot.HitsLeft > 0 && distance > 0f)
                 {
-                    var hit = FirstHit(origin, shot, distance);
+                    var hit = FirstHit(origin, shot, distance, out float travel);
                     if (!hit) break;
+                    origin += shot.Direction * travel;
+                    distance -= travel;
                     shot.Hits.Add(hit);
-                    if (--shot.HitsLeft == 0) shot.Visual.enabled = false;
                     hit.TakeDamage(shot.Damage);
-                    if (shot.Lightning != null) Strike(hit, shot.Lightning);
-                    if (waves.Choosing) return;
+                    if (shot.Lightning != null) Strike(hit, shot);
+
+                    // Redirect from the actual impact, carrying only unused frame travel.
+                    // A bounce spends one redirect instead of a penetration.
+                    var target = shot.Bounces > 0 ? Nearest(origin, shot.Hits, float.PositiveInfinity) : null;
+                    if (target)
+                    {
+                        shot.Bounces--;
+                        shot.Direction = ((Vector2)target.transform.position - origin).normalized;
+                        shot.Visual.transform.rotation = Quaternion.FromToRotation(Vector3.up, shot.Direction);
+                    }
+                    else if (--shot.HitsLeft == 0)
+                    {
+                        shot.Visual.enabled = false;
+                    }
                 }
                 if (!shot.Visual.enabled) continue;
 
@@ -122,24 +154,33 @@ namespace OniWake
             }
         }
 
-        private void Strike(EnemyHealth source, Discharge discharge)
+        private EnemyHealth Nearest(Vector2 origin, HashSet<EnemyHealth> excluded, float range)
         {
+            EnemyHealth nearest = null;
+            float best = range * range;
+            foreach (var enemy in waves.Targets)
+            {
+                if (!enemy.isActiveAndEnabled || excluded.Contains(enemy)) continue;
+                float sqr = ((Vector2)enemy.transform.position - origin).sqrMagnitude;
+                if (sqr > best) continue;
+                best = sqr;
+                nearest = enemy;
+            }
+            return nearest;
+        }
+
+        private void Strike(EnemyHealth source, Shot shot)
+        {
+            var discharge = shot.Lightning;
             discharge.Targets.Add(source);
             Vector3 origin = source.transform.position;
             while (discharge.Remaining > 0)
             {
-                EnemyHealth nearest = null;
-                float best = LightningRange * LightningRange;
-                foreach (var enemy in waves.Targets)
-                {
-                    if (!enemy.isActiveAndEnabled || discharge.Targets.Contains(enemy)) continue;
-                    float sqr = (enemy.transform.position - origin).sqrMagnitude;
-                    if (sqr > best) continue;
-                    best = sqr;
-                    nearest = enemy;
-                }
+                var nearest = Nearest(origin, discharge.Targets, LightningRange);
                 if (!nearest) break;
                 discharge.Targets.Add(nearest);
+                // The triggering kunai must not bounce back through its own chain.
+                shot.Hits.Add(nearest);
                 discharge.Remaining--;
                 DrawBolt(origin, nearest.transform.position);
                 origin = nearest.transform.position;
@@ -176,8 +217,9 @@ namespace OniWake
         }
 
         // Sweep in impact order, skipping every oni previously hit by this projectile.
-        private EnemyHealth FirstHit(Vector2 origin, Shot shot, float distance)
+        private EnemyHealth FirstHit(Vector2 origin, Shot shot, float distance, out float travel)
         {
+            travel = distance;
             EnemyHealth nearest = null;
             var enemies = waves.Targets;
             for (int i = 0; i < enemies.Count; i++)
@@ -190,9 +232,9 @@ namespace OniWake
                 float chordSquared = radius * radius - (toEnemy.sqrMagnitude - along * along);
                 if (chordSquared < 0f) continue;
                 float halfChord = Mathf.Sqrt(chordSquared);
-                if (along + halfChord < 0f || along - halfChord > distance) continue;
+                if (along + halfChord < 0f || along - halfChord > travel) continue;
                 nearest = enemy;
-                distance = along - halfChord;
+                travel = Mathf.Max(0f, along - halfChord);
             }
             return nearest;
         }

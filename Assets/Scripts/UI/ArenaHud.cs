@@ -85,7 +85,7 @@ namespace OniWake
                 progressLabel.text = $"Destruídos {waves.Defeated}\nRestantes {waves.Total - waves.Defeated}";
             }
             var boss = waves.Boss;
-            bossBar.Show(boss.CurrentHealth, boss.MaxHealth, boss.Charging);
+            bossBar.Show(boss.CurrentHealth, boss.MaxHealth);
             ShowParts(boss.Parts);
 
             if (waves.Choosing)
@@ -107,9 +107,13 @@ namespace OniWake
                 {
                     var label = Label(safeArea, "", 21, Color.white, 0, 0);
                     label.name = $"HP {parts[i].name}";
+                    label.resizeTextForBestFit = true;
+                    label.resizeTextMinSize = 8;
+                    label.resizeTextMaxSize = 21;
+                    label.horizontalOverflow = HorizontalWrapMode.Wrap;
                     var outline = label.gameObject.AddComponent<Outline>();
                     outline.effectColor = new Color32(24, 8, 33, 255);
-                    outline.effectDistance = new Vector2(2, -2);
+                    outline.effectDistance = new Vector2(1.5f, -1.5f);
                     partLabels[i] = label;
                 }
             }
@@ -117,6 +121,10 @@ namespace OniWake
             // The playable field excludes the header. Keep text upright as the body turns.
             Rect field = waves.Field;
             float height = waves.PlayArea.height / lastSafeArea.height;
+            // Keep the diagonal of each text box smaller than the link spacing,
+            // even across a bend. The portrait canvas uses 640 units of width.
+            float gap = waves.Boss.Spacing * 640f / field.width;
+            Vector2 box = new Vector2(Mathf.Min(80f, gap * .79f), Mathf.Min(32f, gap * .51f));
             for (int i = 0; i < parts.Length; i++)
             {
                 var label = partLabels[i];
@@ -136,7 +144,7 @@ namespace OniWake
                 anchor.y *= height;
                 var rect = label.rectTransform;
                 rect.anchorMin = rect.anchorMax = anchor;
-                rect.sizeDelta = new Vector2(110, 36);
+                rect.sizeDelta = box;
                 rect.anchoredPosition = Vector2.zero;
             }
         }
@@ -202,7 +210,6 @@ namespace OniWake
             private readonly string title;
             private int previous = -1;
             private int maximum;
-            private bool warning;
 
             public HealthBar(ArenaHud hud, string name, Color color, bool right)
             {
@@ -222,15 +229,13 @@ namespace OniWake
                 fill.gameObject.AddComponent<Image>().color = color;
             }
 
-            public void Show(int current, int max, bool charging = false)
+            public void Show(int current, int max)
             {
-                if (current == previous && max == maximum && warning == charging)
+                if (current == previous && max == maximum)
                     return;
                 previous = current;
                 maximum = max;
-                warning = charging;
-                label.color = warning ? Gold : Color.white;
-                label.text = $"{(warning ? "RAIO!" : title)}   {current} / {max}";
+                label.text = $"{title}   {current} / {max}";
                 fill.anchorMax = new Vector2((float)current / max, 1);
             }
         }
