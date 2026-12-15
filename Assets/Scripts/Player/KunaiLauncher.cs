@@ -17,6 +17,7 @@ namespace OniWake
         private sealed class Discharge
         {
             public int Remaining;
+            public int Damage;
             public readonly HashSet<EnemyHealth> Targets = new HashSet<EnemyHealth>();
         }
 
@@ -55,7 +56,11 @@ namespace OniWake
         private void Launch(Vector2 direction)
         {
             var upgrades = waves.Upgrades;
-            var discharge = upgrades.Lightning > 0 ? new Discharge { Remaining = upgrades.Lightning } : null;
+            var discharge = upgrades.Lightning > 0 ? new Discharge
+            {
+                Remaining = Mathf.Min(KunaiUpgrades.TargetLimit, upgrades.Lightning),
+                Damage = LightningDamage + KunaiUpgrades.Bonus(upgrades.Lightning)
+            } : null;
             Fire(direction, discharge);
             if (upgrades.Triple == 0) return;
             Fire(Quaternion.Euler(0, 0, -12f) * direction, discharge);
@@ -75,8 +80,9 @@ namespace OniWake
             }
 
             shot.Direction = direction;
-            shot.Damage = KunaiUpgrades.ProjectileDamage(damage, waves.Upgrades.Triple);
-            shot.HitsLeft = 1 + waves.Upgrades.Pierce;
+            shot.Damage = KunaiUpgrades.ProjectileDamage(damage, waves.Upgrades.Triple)
+                + KunaiUpgrades.Bonus(waves.Upgrades.Pierce);
+            shot.HitsLeft = 1 + Mathf.Min(KunaiUpgrades.TargetLimit, waves.Upgrades.Pierce);
             shot.Lightning = discharge;
             shot.Hits.Clear();
             shot.Visual.transform.SetPositionAndRotation(transform.position,
@@ -137,7 +143,7 @@ namespace OniWake
                 discharge.Remaining--;
                 DrawBolt(origin, nearest.transform.position);
                 origin = nearest.transform.position;
-                nearest.TakeDamage(LightningDamage);
+                nearest.TakeDamage(discharge.Damage);
             }
         }
 

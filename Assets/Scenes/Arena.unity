@@ -403,35 +403,6 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   arenaCamera: {fileID: 519420031}
   speed: 5
---- !u!1001 &900001
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 0}
-    m_Modifications:
-    - target: {fileID: 800002, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-      propertyPath: m_RootOrder
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 800002, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -1.5
-      objectReference: {fileID: 0}
-    - target: {fileID: 800002, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 3
-      objectReference: {fileID: 0}
-    - target: {fileID: 800003, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-      propertyPath: target
-      value:
-      objectReference: {fileID: 700002}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 2599201f95544b8a957a996362b9970a, type: 3}
 --- !u!114 &700004
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -476,17 +447,6 @@ MonoBehaviour:
   arenaCamera: {fileID: 519420031}
   waves: {fileID: 910004}
   cooldown: 0.2
---- !u!114 &900002 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 800005, guid: 2599201f95544b8a957a996362b9970a, type: 3}
-  m_PrefabInstance: {fileID: 900001}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: db7fde6b00b344cc8997c64b5fe97487, type: 3}
-  m_Name:
-  m_EditorClassIdentifier:
 --- !u!1 &910001
 GameObject:
   m_ObjectHideFlags: 0
@@ -543,18 +503,17 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   arenaCamera: {fileID: 519420031}
   player: {fileID: 700004}
-  enemy: {fileID: 900002}
-  totalOnis: 60
-  spawnInterval: 1
   bossTemplate: {fileID: 800005, guid: 2599201f95544b8a957a996362b9970a, type: 3}
   headSprite: {fileID: 21300000, guid: c16eae4d8bd347fbbf7dd735a65de48c, type: 3}
   segmentSprite: {fileID: 21300000, guid: c0d65693c72a4ee9b1d6715cad607347, type: 3}
-  headHealth: 100
-  bodySegments: 5
-  firstSegmentHealth: 40
-  segmentHealthIncrement: 10
+  bodySegments: 10
+  firstSegmentHealth: 100
+  segmentHealthIncrement: 100
   bossDamage: 15
-  bossAttackInterval: 4
+  bossAttackInterval: 42
+  advanceSpeed: 0.042
+  recoilDistance: 0.8
+  recoilDuration: 0.52
   route1:
   - {x: 0.18, y: 1}
   - {x: 0.18, y: 0.79}
@@ -575,7 +534,7 @@ MonoBehaviour:
   - {x: 0.08, y: 0.54}
   - {x: 0.08, y: 0.25}
   - {x: 0.32, y: 0.12}
-  previewRoute: 1
+  activeRoute: 3
   showRouteInPlay: 0
 --- !u!1 &920001
 GameObject:

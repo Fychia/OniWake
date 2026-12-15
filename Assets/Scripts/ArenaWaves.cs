@@ -6,104 +6,75 @@ namespace OniWake
     public sealed class ArenaWaves : MonoBehaviour
     {
         private const int RouteCount = 3;
-        private const float Gap = 1.25f;
         private const float DefenseHeight = 1.6f;
 
         [SerializeField] private Camera arenaCamera = null;
         [SerializeField] private PlayerHealth player = null;
-        [SerializeField] private EnemyHealth enemy = null;
 
-        [Header("Fase")]
-        [SerializeField, Min(1)] private int totalOnis = 60;
-        [SerializeField, Min(0.05f)] private float spawnInterval = 1f;
-
-        [Header("Chefe | Oni do Trovão")]
+        [Header("Chefe | Serpente do Trovão")]
         [SerializeField] private EnemyHealth bossTemplate = null;
         [SerializeField] private Sprite headSprite = null;
         [SerializeField] private Sprite segmentSprite = null;
-        [SerializeField, Min(1)] private int headHealth = 100;
-        [SerializeField, Min(1)] private int bodySegments = 5;
-        [SerializeField, Min(1)] private int firstSegmentHealth = 40;
-        [SerializeField, Min(1)] private int segmentHealthIncrement = 10;
+        [SerializeField, Min(1)] private int bodySegments = 10;
+        [SerializeField, Min(1)] private int firstSegmentHealth = 100;
+        [SerializeField, Min(1)] private int segmentHealthIncrement = 100;
         [SerializeField, Min(1)] private int bossDamage = 15;
-        [SerializeField, Min(1.5f)] private float bossAttackInterval = 4f;
+        [SerializeField, Min(1.5f)] private float bossAttackInterval = 42f;
+        [SerializeField, Min(.001f)] private float advanceSpeed = .042f;
+        [SerializeField, Min(0f)] private float recoilDistance = .8f;
+        [SerializeField, Min(.05f)] private float recoilDuration = .52f;
+        private const int RewardInterval = 3;
 
         [Header("Rotas | X: esquerda a direita, Y: defesa ao topo (0 a 1)")]
         [SerializeField] private Vector2[] route1 = null;
         [SerializeField] private Vector2[] route2 = null;
         [SerializeField] private Vector2[] route3 = null;
-        [SerializeField, Range(1, RouteCount)] private int previewRoute = 1;
+        [SerializeField, Range(1, RouteCount)] private int activeRoute = 3;
         [SerializeField] private bool showRouteInPlay = false;
 
-        private EnemyHealth[] enemies;
-        private EnemyChase[] chasers;
-        private int spawned;
-        private double nextSpawn;
         private DefenseLine defense;
-        private readonly OniRoute[] routes = new OniRoute[RouteCount];
-        private readonly LineRenderer[] guides = new LineRenderer[RouteCount];
-        private readonly float[] limits = new float[RouteCount];
+        private LineRenderer guide;
+        private Vector2[] Path => activeRoute == 1 ? route1 : activeRoute == 2 ? route2 : route3;
         private bool dirty;
         public Rect Field { get; private set; }
 
-        public int Total => enemies.Length;
+        public int Total => Boss.Parts.Length;
         public int Defeated { get; private set; }
-        public PlayerExperience Experience { get; private set; }
+        public int RewardsEarned { get; private set; }
+        public int RewardCount => Mathf.Min((Total - 1) / RewardInterval, 3 * KunaiUpgrades.MaxLevel);
         public KunaiUpgrades Upgrades { get; } = new KunaiUpgrades();
         public bool Choosing => Upgrades.Pending > 0;
         private float previousScale;
-        public int Health { get; private set; }
-        public int MaxHealth => enemy.MaxHealth * enemies.Length;
         public OniBoss Boss { get; private set; }
         public bool Won => Boss != null && Boss.CurrentHealth == 0;
         public bool Fighting => !Won && player.CurrentHealth > 0;
         public Rect PlayArea { get; private set; }
-        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Enemies => enemies;
-        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Targets => Boss?.Parts ?? enemies;
+        public System.Collections.Generic.IReadOnlyList<EnemyHealth> Targets => Boss.Parts;
 
         private void Start()
         {
-            Experience = player.GetComponent<PlayerExperience>();
-            Experience.LevelUp += OnLevelUp;
-            // Each oni has one identity for the whole run, including projectile hit tracking.
-            enemies = new EnemyHealth[totalOnis];
-            chasers = new EnemyChase[totalOnis];
-            enemy.gameObject.SetActive(false);
-            for (int i = 0; i < Total; i++)
-            {
-                enemies[i] = i == 0 ? enemy : Instantiate(enemy);
-                enemies[i].Defeated += OnDefeated;
-                chasers[i] = enemies[i].GetComponent<EnemyChase>();
-            }
-            Health = MaxHealth;
             defense = new GameObject("Defense Line").AddComponent<DefenseLine>();
-            for (int i = 0; i < RouteCount; i++)
-            {
-                var guide = new GameObject($"Route Guide {i + 1}").AddComponent<LineRenderer>();
-                guides[i] = guide;
-                guide.transform.SetParent(transform, false);
-                guide.sharedMaterial = enemy.GetComponent<CharacterFrames>().Visual.sharedMaterial;
-                guide.sortingOrder = -20;
-                guide.startColor = guide.endColor = new Color32(255, 224, 42, 215);
-                guide.widthMultiplier = 0.055f;
-                guide.numCornerVertices = 4;
-                guide.numCapVertices = 3;
-            }
+            guide = new GameObject("Route Guide").AddComponent<LineRenderer>();
+            guide.transform.SetParent(transform, false);
+            guide.sharedMaterial = bossTemplate.GetComponent<CharacterFrames>().Visual.sharedMaterial;
+            guide.sortingOrder = -20;
+            guide.startColor = guide.endColor = new Color32(255, 224, 42, 215);
+            guide.widthMultiplier = 0.055f;
+            guide.numCornerVertices = guide.numCapVertices = 4;
+
+            Boss = new OniBoss(bossTemplate, headSprite, segmentSprite,
+                bodySegments, firstSegmentHealth, segmentHealthIncrement);
+            foreach (var part in Boss.Parts) part.Defeated += OnFragmentDestroyed;
             FitArena();
-            Spawn();
         }
 
-        private void OnDefeated(int xp)
+        private void OnFragmentDestroyed(int unusedXp)
         {
             Defeated++;
-            Experience.Gain(xp);
-        }
-
-        private void OnLevelUp(int level)
-        {
-            bool paused = Choosing;
-            Upgrades.QueueLevel(level);
-            if (paused || !Choosing) return;
+            if (Defeated % RewardInterval != 0 || RewardsEarned >= RewardCount) return;
+            RewardsEarned++;
+            Upgrades.QueueReward();
+            if (Upgrades.Pending > 1) return;
             previousScale = Time.timeScale;
             Time.timeScale = 0f;
         }
@@ -116,7 +87,8 @@ namespace OniWake
 
         private void OnDestroy()
         {
-            if (Experience) Experience.LevelUp -= OnLevelUp;
+            if (Boss != null)
+                foreach (var part in Boss.Parts) part.Defeated -= OnFragmentDestroyed;
             if (Choosing) Time.timeScale = previousScale;
         }
 
@@ -125,7 +97,7 @@ namespace OniWake
         private void Update()
         {
             FitArena();
-            foreach (var guide in guides) guide.enabled = showRouteInPlay;
+            guide.enabled = showRouteInPlay;
         }
 
         private Rect GetField(out Rect safe)
@@ -138,13 +110,6 @@ namespace OniWake
             Vector2 min = arenaCamera.ScreenToWorldPoint(safe.min);
             Vector2 max = arenaCamera.ScreenToWorldPoint(safe.max);
             return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
-        }
-
-        private OniRoute BuildRoute(int number, Rect bounds)
-        {
-            Vector2[] points = number == 1 ? route1 : number == 2 ? route2 : route3;
-            float stopY = bounds.yMin + DefenseHeight + enemy.GetComponent<EnemyChase>().DefenseOffset;
-            return new OniRoute(points, bounds, stopY);
         }
 
         private void FitArena()
@@ -161,92 +126,25 @@ namespace OniWake
                 player.transform.position = new Vector3(bounds.center.x, bounds.yMin + 0.75f, 0f);
                 defense.Fit(bounds, bounds.yMin + DefenseHeight, spacing);
             }
-            Boss?.Fit(route3, bounds, defense.transform.position);
-            for (int lane = 0; lane < RouteCount; lane++)
-            {
-                var previous = routes[lane];
-                var route = routes[lane] = BuildRoute(lane + 1, Field);
-                guides[lane].positionCount = route.Points.Length;
-                guides[lane].SetPositions(route.Points);
-                guides[lane].enabled = showRouteInPlay;
-                float limit = route.Length;
-                for (int i = lane; i < spawned; i += RouteCount)
-                {
-                    if (!enemies[i].gameObject.activeSelf) continue;
-                    float distance = Mathf.Min(limit, route.Remap(previous, chasers[i].Distance));
-                    if (distance < 0f)
-                    {
-                        // On a shorter screen the tail waits off the board until space opens.
-                        enemies[i].gameObject.SetActive(false);
-                        continue;
-                    }
-                    chasers[i].Place(route, distance);
-                    limit = distance - Gap;
-                }
-            }
-        }
-
-        private void Spawn()
-        {
-            int index = spawned++;
-            chasers[index].Place(routes[index % RouteCount], 0f);
-            enemies[index].gameObject.SetActive(true);
-            nextSpawn = Time.timeAsDouble + spawnInterval;
+            var route = OniBoss.BuildRoute(Path, bounds, defense.transform.position.y);
+            Boss.Fit(route, defense.transform.position, bounds.width);
+            guide.positionCount = route.Points.Length;
+            guide.SetPositions(route.Points);
+            guide.enabled = showRouteInPlay;
         }
 
         private void LateUpdate()
         {
-            if (player.CurrentHealth <= 0) return;
-
-            // Resolve this after projectile impacts, before the HUD decides the result.
-            if (Defeated == Total)
-            {
-                Health = 0;
-                if (Choosing || Won) return;
-                if (Boss == null)
-                {
-                    Boss = new OniBoss(bossTemplate, headSprite, segmentSprite, headHealth,
-                        bodySegments, firstSegmentHealth, segmentHealthIncrement);
-                    Boss.Fit(route3, Field, defense.transform.position);
-                }
-                Boss.Tick(player, bossDamage, bossAttackInterval);
-                return;
-            }
-
-            // Include the unspawned reserve so the health bar never refills on entry.
-            Health = (Total - spawned) * enemy.MaxHealth;
-            for (int lane = 0; lane < RouteCount; lane++)
-            {
-                var route = routes[lane];
-                float limit = route.Length;
-                for (int i = lane; i < spawned; i += RouteCount)
-                {
-                    if (enemies[i].CurrentHealth <= 0) continue;
-                    Health += enemies[i].CurrentHealth;
-                    if (Choosing || limit < 0f || player.CurrentHealth <= 0) continue;
-                    if (!enemies[i].gameObject.activeSelf)
-                    {
-                        chasers[i].Place(route, 0f);
-                        enemies[i].gameObject.SetActive(true);
-                    }
-                    chasers[i].Advance(route, limit);
-                    limit = chasers[i].Distance - Gap;
-                }
-                limits[lane] = limit;
-            }
-
-            if (!Choosing && Fighting && spawned < Total && Time.timeAsDouble >= nextSpawn &&
-                limits[spawned % RouteCount] >= 0f)
-                Spawn();
+            if (!Choosing && Fighting)
+                Boss.Tick(player, bossDamage, bossAttackInterval, advanceSpeed, recoilDistance, recoilDuration);
         }
 
 #if UNITY_EDITOR
         private void OnDrawGizmos()
         {
-            if (!arenaCamera || !enemy || !Camera.current ||
-                Camera.current.cameraType != CameraType.SceneView) return;
-
-            var preview = Application.isPlaying ? routes[previewRoute - 1] : BuildRoute(previewRoute, GetField(out _));
+            if (!arenaCamera || !Camera.current || Camera.current.cameraType != CameraType.SceneView) return;
+            var bounds = GetField(out _);
+            var preview = OniBoss.BuildRoute(Path, bounds, bounds.yMin + DefenseHeight);
             if (preview == null) return;
             var points = preview.Points;
             Color old = Gizmos.color;

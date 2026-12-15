@@ -13,12 +13,7 @@ namespace OniWake
         [SerializeField] private PlayerHealth player = null;
         [SerializeField] private ArenaWaves waves = null;
         private Text progressLabel;
-        private int displayedKills = -1;
-        private Text xpLabel;
-        private RectTransform xpFill;
-        private int displayedLevel;
-        private int displayedXp;
-        private int displayedCost;
+        private int displayedDestroyed = -1;
 
         private static readonly Color Gold = new Color32(255, 193, 87, 255);
         private static readonly Color Coral = new Color32(255, 108, 105, 255);
@@ -28,7 +23,6 @@ namespace OniWake
         private bool finished;
         private Font font;
         private HealthBar playerBar;
-        private HealthBar enemyBar;
         private HealthBar bossBar;
         private Text[] partLabels;
         private int[] shownHealth;
@@ -50,22 +44,14 @@ namespace OniWake
             safeArea = Box(canvas.transform, "Safe Area", 0, 0, 1, 1);
             FitScreen();
             playerBar = new HealthBar(this, "Jogador", Gold, false);
-            enemyBar = new HealthBar(this, "Onis", Coral, true);
+            bossBar = new HealthBar(this, "Chefe", new Color32(203, 133, 255, 255), true);
             var progress = Box(safeArea, "Progress", .5f, 1, .5f, 1);
             progress.sizeDelta = new Vector2(164, 60);
             progress.anchoredPosition = new Vector2(0, -52);
             progress.gameObject.AddComponent<Image>().color = Ink;
-            progressLabel = Label(progress, "", 20, Gold, .55f, 1);
+            progressLabel = Label(progress, "", 19, Gold, 0, 1);
             progressLabel.resizeTextForBestFit = true;
-            progressLabel.resizeTextMaxSize = 20;
-            xpLabel = Label(progress, "", 17, Color.white, .17f, .59f);
-            xpLabel.resizeTextForBestFit = true;
-            xpLabel.resizeTextMinSize = 11;
-            xpLabel.resizeTextMaxSize = 17;
-            var track = Box(progress, "XP", .05f, .06f, .95f, .16f);
-            track.gameObject.AddComponent<Image>().color = new Color32(64, 67, 85, 255);
-            xpFill = Box(track, "Fill", 0, 0, 1, 1);
-            xpFill.gameObject.AddComponent<Image>().color = new Color32(96, 224, 213, 255);
+            progressLabel.resizeTextMaxSize = 19;
         }
 
         public static float HeaderHeight(Rect area) =>
@@ -93,24 +79,14 @@ namespace OniWake
                 return;
 
             playerBar.Show(player.CurrentHealth, player.MaxHealth);
-            ShowExperience(waves.Experience);
-            if (displayedKills != waves.Defeated)
+            if (displayedDestroyed != waves.Defeated)
             {
-                displayedKills = waves.Defeated;
-                progressLabel.text = $"Abates {displayedKills}/{waves.Total}";
+                displayedDestroyed = waves.Defeated;
+                progressLabel.text = $"Destruídos {waves.Defeated}\nRestantes {waves.Total - waves.Defeated}";
             }
-            if (waves.Health > 0)
-                enemyBar.Show(waves.Health, waves.MaxHealth);
-            else
-                enemyBar.Hide();
-
-            if (waves.Boss != null)
-            {
-                var boss = waves.Boss;
-                bossBar ??= new HealthBar(this, "Chefe", new Color32(203, 133, 255, 255), true);
-                bossBar.Show(boss.CurrentHealth, boss.MaxHealth, boss.Charging);
-                ShowParts(boss.Parts);
-            }
+            var boss = waves.Boss;
+            bossBar.Show(boss.CurrentHealth, boss.MaxHealth, boss.Charging);
+            ShowParts(boss.Parts);
 
             if (waves.Choosing)
             {
@@ -129,7 +105,7 @@ namespace OniWake
                 shownHealth = new int[parts.Length];
                 for (int i = 0; i < parts.Length; i++)
                 {
-                    var label = Label(safeArea, "", 25, i == 0 ? Gold : Color.white, 0, 0);
+                    var label = Label(safeArea, "", 21, Color.white, 0, 0);
                     label.name = $"HP {parts[i].name}";
                     var outline = label.gameObject.AddComponent<Outline>();
                     outline.effectColor = new Color32(24, 8, 33, 255);
@@ -145,11 +121,12 @@ namespace OniWake
             {
                 var label = partLabels[i];
                 int hp = parts[i].CurrentHealth;
-                if (hp <= 0)
+                if (hp <= 0 || !parts[i].isActiveAndEnabled)
                 {
                     if (label.gameObject.activeSelf) label.gameObject.SetActive(false);
                     continue;
                 }
+                if (!label.gameObject.activeSelf) label.gameObject.SetActive(true);
                 if (shownHealth[i] != hp)
                 {
                     label.text = hp.ToString();
@@ -160,20 +137,8 @@ namespace OniWake
                 var rect = label.rectTransform;
                 rect.anchorMin = rect.anchorMax = anchor;
                 rect.sizeDelta = new Vector2(110, 36);
-                rect.anchoredPosition = i == 0 ? Vector2.down * 25f : Vector2.zero;
+                rect.anchoredPosition = Vector2.zero;
             }
-        }
-
-        private void ShowExperience(PlayerExperience experience)
-        {
-            if (displayedLevel == experience.Level && displayedXp == experience.CurrentXp &&
-                displayedCost == experience.RequiredXp) return;
-
-            displayedLevel = experience.Level;
-            displayedXp = experience.CurrentXp;
-            displayedCost = experience.RequiredXp;
-            xpLabel.text = $"Nv. {displayedLevel}  XP {displayedXp}/{displayedCost}";
-            xpFill.anchorMax = new Vector2((float)displayedXp / displayedCost, 1);
         }
 
         private void Finish(bool won)
@@ -181,11 +146,6 @@ namespace OniWake
             waves.Boss?.Finish();
             player.GetComponent<PlayerAttack>().enabled = false;
             player.GetComponent<KunaiLauncher>().enabled = false;
-            foreach (var enemy in waves.Enemies)
-            {
-                enemy.GetComponent<EnemyChase>().enabled = false;
-                enemy.GetComponent<EnemyContactDamage>().enabled = false;
-            }
 
             var overlay = Box(safeArea, "Result", 0, 0, 1, 1);
             overlay.SetAsFirstSibling();
@@ -237,7 +197,6 @@ namespace OniWake
 
         private sealed class HealthBar
         {
-            private readonly RectTransform panel;
             private readonly RectTransform fill;
             private readonly Text label;
             private readonly string title;
@@ -249,7 +208,7 @@ namespace OniWake
             {
                 title = name;
                 float edge = right ? 1 : 0;
-                panel = Box(hud.safeArea, name, edge, 1, edge, 1);
+                var panel = Box(hud.safeArea, name, edge, 1, edge, 1);
                 panel.pivot = new Vector2(edge, 1);
                 panel.sizeDelta = new Vector2(214, 60);
                 panel.anchoredPosition = new Vector2(right ? -16 : 16, -22);
@@ -265,8 +224,6 @@ namespace OniWake
 
             public void Show(int current, int max, bool charging = false)
             {
-                if (!panel.gameObject.activeSelf)
-                    panel.gameObject.SetActive(true);
                 if (current == previous && max == maximum && warning == charging)
                     return;
                 previous = current;
@@ -276,8 +233,6 @@ namespace OniWake
                 label.text = $"{(warning ? "RAIO!" : title)}   {current} / {max}";
                 fill.anchorMax = new Vector2((float)current / max, 1);
             }
-
-            public void Hide() => panel.gameObject.SetActive(false);
         }
     }
 }
